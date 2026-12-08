@@ -1,0 +1,2329 @@
+-- =========================================================================
+-- ZYRVX RIDDLER — ELECTRIC B&W RGB EDITION (6 PARTES BALANCEADAS)
+-- =========================================================================
+
+local cloneref = cloneref or function(o) return o end
+
+local Players = cloneref(game:GetService("Players"))
+local RS = cloneref(game:GetService("ReplicatedStorage"))
+local UIS = cloneref(game:GetService("UserInputService"))
+local TS = cloneref(game:GetService("TweenService"))
+local HS = cloneref(game:GetService("HttpService"))
+local RunService = cloneref(game:GetService("RunService"))
+
+local LP = Players.LocalPlayer
+if not LP then
+    Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+    LP = Players.LocalPlayer
+end
+local PG = LP:WaitForChild("PlayerGui")
+
+local getupvalues = (debug and (debug.getupvalues or debug.getupvalue)) or getupvalues
+local getconns = getconnections or (debug and debug.getconnections)
+local httpRequest = (syn and syn.request) or http_request or request or (http and http.request)
+local env = typeof(getgenv) == "function" and getgenv() or _G
+
+if env.StopZyrvx then pcall(env.StopZyrvx) end
+if env.StopRiddler then pcall(env.StopRiddler) end
+
+-- ============================================================
+-- UTILS
+-- ============================================================
+local FM, FB, FBK = Enum.Font.GothamMedium, Enum.Font.GothamBold, Enum.Font.GothamBlack
+
+local function new(cls, props, parent)
+    local o = Instance.new(cls)
+    for k, v in pairs(props or {}) do o[k] = v end
+    if parent then o.Parent = parent end
+    return o
+end
+
+local function corner(o, r)
+    return new("UICorner", { CornerRadius = UDim.new(0, r or 6) }, o)
+end
+
+local function stroke(o, col, th, tr)
+    return new("UIStroke", {
+        Color = col or Color3.fromRGB(220, 226, 238),
+        Thickness = th or 1.2,
+        Transparency = tr or 0.08,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, o)
+end
+
+local function gradient(o, c1, c2, rot)
+    return new("UIGradient", { Color = ColorSequence.new(c1, c2), Rotation = rot or 90 }, o)
+end
+
+local function tween(o, t, goal, style)
+    TS:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad), goal):Play()
+end
+
+local function label(text, size, col, font, xa, parent)
+    return new("TextLabel", {
+        BackgroundTransparency = 1,
+        Text = text,
+        Font = font or FM,
+        TextSize = size or 10,
+        TextColor3 = col or Color3.fromRGB(245, 248, 255),
+        TextXAlignment = xa or Enum.TextXAlignment.Left,
+    }, parent)
+end
+
+local function drag(handle, target)
+    local d, ds, sp
+    handle.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            d, ds, sp = true, i.Position, target.Position
+            i.Changed:Connect(function()
+                if i.UserInputState == Enum.UserInputState.End then d = false end
+            end)
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if d and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local delta = i.Position - ds
+            target.Position = UDim2.new(sp.X.Scale, sp.X.Offset + delta.X, sp.Y.Scale, sp.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+local function stripRich(s)
+    if type(s) ~= "string" then return tostring(s) end
+    return (s:gsub("<[^>]->", ""))
+end
+
+local function trim(s)
+    return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+-- ============================================================
+-- ELECTRIC B&W RGB ENGINE
+-- ============================================================
+local C = {
+    bg        = Color3.fromRGB(6, 7, 9),
+    bgDeep    = Color3.fromRGB(3, 4, 5),
+    header    = Color3.fromRGB(12, 14, 18),
+    panel     = Color3.fromRGB(16, 18, 23),
+    panel2    = Color3.fromRGB(24, 27, 34),
+    input     = Color3.fromRGB(8, 9, 12),
+    row       = Color3.fromRGB(14, 16, 21),
+    rowHi     = Color3.fromRGB(22, 25, 32),
+    line      = Color3.fromRGB(225, 232, 245),
+    lineSoft  = Color3.fromRGB(125, 135, 152),
+    acc       = Color3.fromRGB(240, 246, 255),
+    acc2      = Color3.fromRGB(45, 50, 60),
+    accHi     = Color3.fromRGB(255, 255, 255),
+    txt       = Color3.fromRGB(250, 252, 255),
+    sub       = Color3.fromRGB(175, 184, 200),
+    dim       = Color3.fromRGB(115, 124, 140),
+    ok        = Color3.fromRGB(245, 250, 255),
+    err       = Color3.fromRGB(165, 172, 185),
+    warn      = Color3.fromRGB(230, 236, 248),
+    toggleOff = Color3.fromRGB(26, 29, 36),
+    rain      = Color3.fromRGB(245, 250, 255),
+}
+
+local RICH = {
+    Dim   = "rgb(120,130,148)",
+    Amber = "rgb(235,240,250)",
+    Green = "rgb(250,252,255)",
+    Red   = "rgb(175,182,196)",
+    Cyan  = "rgb(220,228,242)",
+    Purp  = "rgb(245,248,255)",
+    White = "rgb(255,255,255)",
+}
+
+local rgbBorders = {}
+local rgbTexts = {}
+local rgbPanels = {}
+
+local function registerRgbBorder(st, speedMult, phase)
+    if st and st:IsA("UIStroke") then
+        table.insert(rgbBorders, {
+            stroke = st,
+            speed = speedMult or 1.45,
+            phase = phase or (#rgbBorders * 0.6),
+        })
+    end
+    return st
+end
+
+local function registerRgbText(obj, speedMult, phase, isTitle)
+    if obj and (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then
+        table.insert(rgbTexts, {
+            obj = obj,
+            speed = speedMult or 1.4,
+            phase = phase or (#rgbTexts * 0.45),
+            isTitle = isTitle or false,
+        })
+    end
+    return obj
+end
+
+local function registerRgbPanel(panel, speedMult, phase)
+    if panel and panel:IsA("GuiObject") then
+        table.insert(rgbPanels, {
+            obj = panel,
+            speed = speedMult or 1.15,
+            phase = phase or (#rgbPanels * 0.35),
+        })
+    end
+    return panel
+end
+
+local rgbConn = RunService.RenderStepped:Connect(function()
+    local baseT = os.clock() * 4.6
+
+    for _, item in ipairs(rgbBorders) do
+        local st = item.stroke
+        if st and st.Parent then
+            local wave = 0.5 + 0.5 * math.sin(baseT * item.speed + item.phase)
+            local arc = math.pow(0.5 + 0.5 * math.cos(baseT * (item.speed * 2.3) + item.phase), 2)
+            local lum = math.clamp(math.floor(18 + 232 * wave + 5 * arc), 0, 255)
+            local shift = math.floor(12 * (1 - wave))
+            st.Color = Color3.fromRGB(
+                math.clamp(lum, 0, 255),
+                math.clamp(lum + math.floor(shift * 0.5), 0, 255),
+                math.clamp(lum + shift, 0, 255)
+            )
+        end
+    end
+
+    for _, item in ipairs(rgbTexts) do
+        local obj = item.obj
+        if obj and obj.Parent then
+            local wave = 0.5 + 0.5 * math.sin(baseT * item.speed + item.phase)
+            local spark = math.pow(0.5 + 0.5 * math.sin(baseT * (item.speed * 2.8) + item.phase * 1.6), 3)
+            local floorLum = item.isTitle and 40 or 75
+            local lum = math.clamp(math.floor(floorLum + (255 - floorLum) * wave + 20 * spark), 0, 255)
+            local shift = math.floor(14 * (1 - wave))
+            obj.TextColor3 = Color3.fromRGB(
+                math.clamp(lum, 0, 255),
+                math.clamp(lum + math.floor(shift * 0.5), 0, 255),
+                math.clamp(lum + shift, 0, 255)
+            )
+        end
+    end
+
+    for _, item in ipairs(rgbPanels) do
+        local p = item.obj
+        if p and p.Parent then
+            local wave = 0.5 + 0.5 * math.sin(baseT * item.speed + item.phase)
+            local lum = math.clamp(math.floor(9 + 24 * wave), 0, 255)
+            p.BackgroundColor3 = Color3.fromRGB(lum, lum, math.clamp(lum + 4, 0, 255))
+        end
+    end
+end)
+-- ============================================================
+-- SAB KNOWLEDGE BASE
+-- ============================================================
+local SAB_DB = {
+    ["name"] = "SAMMY",
+    ["my name"] = "SAMMY",
+    ["real name"] = "SAMMY",
+    ["sammy real name"] = "SAMMY",
+    ["sammys real name"] = "SAMMY",
+    ["my real name"] = "SAMMY",
+    ["creator name"] = "SAMMY",
+    ["creator real name"] = "SAMMY",
+    ["owner"] = "SAMMY",
+    ["creator"] = "SAMMY",
+    ["owner real name"] = "SAMMY",
+    ["who is the owner"] = "SAMMY",
+    ["who owns sab"] = "SAMMY",
+    ["who created sab"] = "SAMMY",
+    ["who made sab"] = "SAMMY",
+    ["who made steal a brainrot"] = "SAMMY",
+    ["what is my real full name in real life"] = "SAMBRAKTA",
+
+    ["roblox"] = "SPYDERSAMMY",
+    ["roblox name"] = "SPYDERSAMMY",
+    ["roblox username"] = "SPYDERSAMMY",
+    ["my roblox username"] = "SPYDERSAMMY",
+    ["username"] = "SPYDERSAMMY",
+    ["my username"] = "SPYDERSAMMY",
+    ["sammy username"] = "SPYDERSAMMY",
+    ["sammy roblox name"] = "SPYDERSAMMY",
+    ["youtube"] = "SPYDERSAMMY",
+    ["my youtube"] = "SPYDERSAMMY",
+    ["sammy youtube"] = "SPYDERSAMMY",
+    ["youtube channel"] = "SPYDERSAMMY",
+    ["social media"] = "YOUTUBE",
+
+    ["age"] = "24",
+    ["my age"] = "24",
+    ["sammy age"] = "24",
+    ["how old am i"] = "24",
+    ["how old is sammy"] = "24",
+    ["birth year"] = "2002",
+    ["year born"] = "2002",
+    ["born year"] = "2002",
+    ["year i was born"] = "2002",
+    ["birth day"] = "FRIDAY",
+    ["day born"] = "FRIDAY",
+    ["day i was born"] = "FRIDAY",
+    ["birthday"] = "FRIDAY",
+    ["born on"] = "FRIDAY",
+    ["birth month"] = "FEBRUARY",
+    ["month born"] = "FEBRUARY",
+    ["month i was born"] = "FEBRUARY",
+
+    ["location"] = "BRAZIL",
+    ["country"] = "BRAZIL",
+    ["where do i live"] = "BRAZIL",
+    ["where does sammy live"] = "BRAZIL",
+    ["sammy location"] = "BRAZIL",
+    ["where is sammy from"] = "BRAZIL",
+    ["my country"] = "ALGERIA",
+    ["sammy country"] = "ALGERIA",
+    ["where am i from"] = "ALGERIA",
+    ["where was i born"] = "ALGERIA",
+    ["where was i born at"] = "ALGERIA",
+    ["birthplace"] = "ALGERIA",
+    ["where i was born"] = "UNITEDSTATES",
+    ["nationality"] = "BRAZILIAN",
+    ["my nationality"] = "BRAZILIAN",
+    ["sammy nationality"] = "BRAZILIAN",
+    ["state"] = "SAOPAULO",
+    ["my state"] = "SAOPAULO",
+    ["sammy state"] = "SAOPAULO",
+    ["city"] = "SAOPAULO",
+    ["my city"] = "SAOPAULO",
+    ["sammy city"] = "SAOPAULO",
+
+    ["color"] = "BLUE",
+    ["my color"] = "BLUE",
+    ["sammy color"] = "BLUE",
+    ["favorite color"] = "BLUE",
+    ["favourite color"] = "BLUE",
+    ["fav color"] = "BLUE",
+    ["sport"] = "FOOTBALL",
+    ["my sport"] = "FOOTBALL",
+    ["favorite sport"] = "FOOTBALL",
+    ["fav sport"] = "FOOTBALL",
+    ["football"] = "FOOTBALL",
+    ["player"] = "RONALDO",
+    ["favorite player"] = "RONALDO",
+    ["fav player"] = "RONALDO",
+    ["football player"] = "RONALDO",
+    ["favorite football player"] = "RONALDO",
+    ["fav football player"] = "RONALDO",
+    ["ronaldo"] = "RONALDO",
+    ["food"] = "PIZZA",
+    ["my food"] = "PIZZA",
+    ["favorite food"] = "PIZZA",
+    ["fav food"] = "PIZZA",
+    ["animal"] = "SPIDER",
+    ["my animal"] = "SPIDER",
+    ["my pet"] = "SPIDER",
+    ["favorite animal"] = "SPIDER",
+    ["fav animal"] = "SPIDER",
+    ["game"] = "ROBLOX",
+    ["favorite game"] = "ROBLOX",
+    ["fav game"] = "ROBLOX",
+    ["number"] = "SEVEN",
+    ["favorite number"] = "SEVEN",
+    ["fav number"] = "SEVEN",
+    ["lucky number"] = "SEVEN",
+    ["cat"] = "NOVA",
+    ["cat name"] = "NOVA",
+    ["my cat name"] = "NOVA",
+    ["my cats name"] = "NOVA",
+    ["what is my cats name"] = "NOVA",
+
+    ["game name"] = "STEALABRAINROT",
+    ["name of the game"] = "STEALABRAINROT",
+    ["what is the name of the game"] = "STEALABRAINROT",
+    ["full name"] = "STEALABRAINROT",
+    ["sab"] = "STEALABRAINROT",
+    ["sab stands for"] = "STEALABRAINROT",
+    ["type of game"] = "SIMULATOR",
+    ["game genre"] = "SIMULATOR",
+    ["maximum server size"] = "EIGHT",
+    ["max server size"] = "EIGHT",
+    ["server size"] = "EIGHT",
+    ["players"] = "EIGHT",
+
+    ["created on"] = "FRIDAY",
+    ["game created on"] = "FRIDAY",
+    ["release month"] = "MAY",
+    ["month sab was made"] = "MAY",
+    ["release year"] = "2025",
+    ["year created"] = "2025",
+    ["year sab was created"] = "2025",
+    ["year the game was created"] = "2025",
+    ["year the game was made"] = "2025",
+    ["day sab was made"] = "FRIDAY",
+    ["when was sab made"] = "MAY162025",
+    ["when made"] = "MAY162025",
+    ["date made"] = "MAY162025",
+    ["when was sab created"] = "MAY162025",
+    ["release date"] = "MAY162025",
+    ["when was sab released"] = "MAY162025",
+    ["game release date"] = "MAY162025",
+    ["first update"] = "MUTATIONS",
+    ["update"] = "MUTATIONS",
+
+    ["trait"] = "LIGHTNING",
+    ["first trait"] = "LIGHTNING",
+    ["1st trait"] = "LIGHTNING",
+    ["lightning"] = "MATEO",
+    ["lightning trait"] = "MATEO",
+    ["struck by lightning"] = "MATEO",
+    ["trait you get when struck by lightning"] = "MATEO",
+
+    ["first mutation"] = "GOLD",
+    ["mutation 1"] = "GOLD",
+    ["second mutation"] = "DIAMOND",
+    ["mutation 2"] = "DIAMOND",
+    ["third mutation"] = "BLOODROT",
+    ["mutation 3"] = "BLOODROT",
+    ["fourth mutation"] = "RAINBOW",
+    ["mutation 4"] = "RAINBOW",
+    ["fifth mutation"] = "CANDY",
+    ["mutation 5"] = "CANDY",
+    ["sixth mutation"] = "LAVA",
+    ["mutation 6"] = "LAVA",
+    ["seventh mutation"] = "GALAXY",
+    ["mutation 7"] = "GALAXY",
+    ["eighth mutation"] = "YINYANG",
+    ["mutation 8"] = "YINYANG",
+    ["ninth mutation"] = "RADIOACTIVE",
+    ["mutation 9"] = "RADIOACTIVE",
+    ["tenth mutation"] = "CURSED",
+    ["mutation 10"] = "CURSED",
+    ["eleventh mutation"] = "DIVINE",
+    ["mutation 11"] = "DIVINE",
+    ["twelfth mutation"] = "CYBER",
+    ["mutation 12"] = "CYBER",
+    ["thirteenth mutation"] = "PHANTOM",
+    ["mutation 13"] = "PHANTOM",
+    ["fourteenth mutation"] = "CRYSTAL",
+    ["mutation 14"] = "CRYSTAL",
+    ["evil"] = "CURSED",
+    ["evil mutation"] = "CURSED",
+    ["cursed mutation"] = "CURSED",
+    ["angelic"] = "DIVINE",
+    ["angelic mutation"] = "DIVINE",
+    ["divine mutation"] = "DIVINE",
+    ["good mutation"] = "DIVINE",
+    ["best mutation"] = "DIVINE",
+    ["top mutation"] = "DIVINE",
+    ["latest mutation"] = "CRYSTAL",
+    ["newest mutation"] = "CRYSTAL",
+    ["divinecursed"] = "DIVINECURSED",
+    ["curseddivine"] = "CURSEDDIVINE",
+    ["green"] = "RADIOACTIVE",
+    ["green mutation"] = "RADIOACTIVE",
+    ["purple"] = "GALAXY",
+    ["purple mutation"] = "GALAXY",
+    ["black and white mutation"] = "YINYANG",
+    ["yellow mutation"] = "DIVINE",
+    ["red mutation"] = "CURSED",
+    ["orange mutation"] = "LAVA",
+    ["number of mutations"] = "14",
+    ["total mutations"] = "THIRTEEN",
+
+    ["first machine"] = "RAINBOWMACHINE",
+    ["machine 1"] = "RAINBOWMACHINE",
+    ["second machine"] = "BUBBLEGUMMACHINE",
+    ["machine 2"] = "BUBBLEGUMMACHINE",
+    ["third machine"] = "FUSEMACHINE",
+    ["machine 3"] = "FUSEMACHINE",
+    ["fourth machine"] = "CRAFTMACHINE",
+    ["machine 4"] = "CRAFTMACHINE",
+    ["fifth machine"] = "WITCHFUSE",
+    ["machine 5"] = "WITCHFUSE",
+    ["sixth machine"] = "BRAINROTDEALER",
+    ["machine 6"] = "BRAINROTDEALER",
+    ["seventh machine"] = "BRAINROTTRADER",
+    ["machine 7"] = "BRAINROTTRADER",
+    ["eighth machine"] = "SANTASFUSE",
+    ["machine 8"] = "SANTASFUSE",
+    ["ninth machine"] = "SANTASSHOP",
+    ["machine 9"] = "SANTASSHOP",
+    ["tenth machine"] = "NEWYEARSMACHINE",
+    ["machine 10"] = "NEWYEARSMACHINE",
+    ["eleventh machine"] = "DUELSMACHINE",
+    ["machine 11"] = "DUELSMACHINE",
+    ["twelfth machine"] = "CUPIDSMACHINE",
+    ["machine 12"] = "CUPIDSMACHINE",
+    ["thirteenth machine"] = "TRADEMACHINE",
+    ["machine 13"] = "TRADEMACHINE",
+    ["fourteenth machine"] = "DIVINEFUSE",
+    ["machine 14"] = "DIVINEFUSE",
+    ["fifteenth machine"] = "EGGINCUBATOR",
+    ["machine 15"] = "EGGINCUBATOR",
+    ["sixteenth machine"] = "CYBERCRAFTMACHINE",
+    ["machine 16"] = "CYBERCRAFTMACHINE",
+    ["seventeenth machine"] = "SUMMERFUSE",
+    ["machine 17"] = "SUMMERFUSE",
+    ["eighteenth machine"] = "LOSTRADERS",
+    ["machine 18"] = "LOSTRADERS",
+    ["newest machine"] = "LOSTRADERS",
+    ["number of machines"] = "18",
+
+    ["headless horseman"] = "HEADLESSHORSEMAN",
+    ["og brainrot cannot be obtained"] = "HEADLESSHORSEMAN",
+    ["unobtainable brainrot"] = "HEADLESSHORSEMAN",
+    ["rarest brainrot"] = "POLAROIDINI",
+    ["best brainrot"] = "STRAWBERRYELEPHANT",
+    ["worst brainrot"] = "NOOBINIPIZZANINI",
+    ["most popular brainrot"] = "DRAGONCANNELONNI",
+    ["most common brainrot"] = "NOOBINIPIZZANINI",
+    ["first brainrot added"] = "STRAWBERRYELEPHANT",
+    ["oldest brainrot"] = "STRAWBERRYELEPHANT",
+    ["first og added"] = "STRAWBERRYELEPHANT",
+    ["second og added"] = "MEOWL",
+    ["third og added"] = "SKIBIDITOILET",
+    ["fifth og added"] = "JOHNPORK",
+    ["og 1"] = "STRAWBERRYELEPHANT",
+    ["og 2"] = "MEOWL",
+    ["og 3"] = "SKIBIDITOILET",
+    ["og 5"] = "JOHNPORK",
+    ["highest rarity"] = "OG",
+    ["rarest rarity"] = "OG",
+    ["top rarity"] = "OG",
+    ["lowest rarity"] = "COMMON",
+    ["worst rarity"] = "COMMON",
+    ["common"] = "COMMON",
+    ["uncommon"] = "UNCOMMON",
+    ["rare"] = "RARE",
+    ["epic"] = "EPIC",
+    ["legendary"] = "LEGENDARY",
+    ["og"] = "OG",
+    ["1st rarity"] = "COMMON",
+    ["2nd rarity"] = "UNCOMMON",
+    ["3rd rarity"] = "RARE",
+    ["4th rarity"] = "EPIC",
+    ["5th rarity"] = "LEGENDARY",
+    ["6th rarity"] = "OG",
+    ["total rarities"] = "SIX",
+    ["how many rarities"] = "SIX",
+
+    ["fire"] = "DRAGON",
+    ["dragon"] = "DRAGON",
+    ["fire represents"] = "DRAGON",
+    ["brother"] = "CERBERUS",
+    ["cerberus"] = "CERBERUS",
+    ["brother of hydra bunny"] = "CERBERUS",
+    ["won the world cup"] = "SPAIN",
+    ["world cup"] = "SPAIN",
+    ["who won the 2026 world cup"] = "SPAIN",
+    ["worst game owner"] = "SECRETLOKII",
+    ["most boring game on roblox"] = "KEYBOARDESCAPE",
+    ["spawned during admin abuse war"] = "RACOONINIJANDELINI",
+    ["who did i fight in the admin abuse war"] = "JANDEL",
+    ["who won the admin war"] = "JANDEL",
+    ["won the admin abuse war"] = "GROWAGARDEN",
+    ["worst secret"] = "KARKERKARKURKUR",
+    ["how many gold brainrots does the rainbow machine need"] = "25",
+    ["where did griffin come from"] = "DIVINEFUSE",
+
+    ["whos a egg"] = "STEAK",
+    ["whos the best trait farmer"] = "RUSTYNICKLE40",
+    ["who has the most aura"] = "CAYLUS",
+    ["how old is steak"] = "25",
+    ["whos steaks brother"] = "cruz",
+    ["what food does cruz hate"] = "cheese",
+    ["what color is my car "] = "RED",
+    ["whats the first game i made"] = "CRABGAME",
+    ["what do i eat on taco tuesday"] = "TACOS",
+    ["whats my name and 67"] = "SAMMY67",
+    ["whats the color of the sky and 67"] = "BLUE67",
+    ["whats my age plus my name year"] = "24SAMMY2002",
+    ["whats the best food duo"] = "PIZZAANDRANCH",
+    ["whats the best og"] = "SPYDERELEPHANT",
+    ["how much polaroidini are there exist"] = "24",
+    ["how much headless horseman exist"] = "79",
+    ["whats my name backwards"] = "YMMAS",
+    ["whats my cats name backwords"] = "AVON",
+    ["whats my name backwards and 67"] = "YMMAS67",
+    ["WHAT GAME HAVE I MADE ON FORTNITE"] = "ROBABANK",
+    ["whats my favorite brainrot"] = "MEOWL",
+    ["when did i began making roblox games"] = "2013",
+    ["what element do dragons represent"] = "FIRE",
+    ["what animal is tralalero"] = "SHARK",
+    ["what season are we in"] = "SUMMER",
+    ["whats on my chain"] = "SPIDER",
+    ["whats on my left eye"] = "SPIDER",
+    ["whats my name short for"] = "SAM",
+    ["what is the name of the lead programmer on steal a brainrot"] = "HASTED",
+    ["the team that won world cup and scored total"] = "7",
+    ["whats my name age and month"] = "SAMMY24FEBRUARY",
+    ["where was i born and my age"] = "BRAZIL24",
+    ["my first original game plus my age"] = "CRABGAME24",
+    ["the month and the day the ninth mutation came out"] = "APRIL18",
+    ["how much would los dragons make as rainbow"] = "425000000",
+    ["the first trait plus the currency the bee event drops plus how many rebirths"] = "FIREWORKSHONEY19",
+
+    ["my name twice"] = "SAMMYSAMMY",
+    ["my name 2 times"] = "SAMMYSAMMY",
+    ["my name 3 times"] = "SAMMYSAMMYSAMMY",
+    ["owner twice"] = "SAMMYSAMMY",
+    ["age twice"] = "2424",
+    ["my age twice"] = "2424",
+    ["country twice"] = "BRAZILBRAZIL",
+    ["food twice"] = "PIZZAPIZZA",
+    ["favorite food twice"] = "PIZZAPIZZA",
+    ["favorite color twice"] = "BLUEBLUE",
+    ["favorite color 3 times"] = "BLUEBLUEBLUE",
+    ["favorite color 5 times"] = "BLUEBLUEBLUEBLUEBLUE",
+    ["favorite sport twice"] = "FOOTBALLFOOTBALL",
+    ["favorite animal twice"] = "SPIDERSPIDER",
+    ["favorite player twice"] = "RONALDORONALDO",
+    ["rarest brainrot twice"] = "POLAROIDINIPOLAROIDINI",
+    ["highest rarity twice"] = "OGOG",
+    ["lightning trait twice"] = "MATEOMATEO",
+    ["game name twice"] = "STEALABRAINROTSTEALABRAINROT",
+    ["favorite number twice"] = "SEVENSEVEN",
+    ["cat name twice"] = "NOVANOVA",
+    ["cat name 3 times"] = "NOVANOVANOVA",
+    ["username twice"] = "SPYDERSAMMYSPYDERSAMMY",
+}
+
+local SAB_MULTI = {
+    ["what event did pot pumpkin come out in"] = { "HALLOWEEN", "HALLOWEENEVENT" },
+    ["what craft did the la supreme come from"] = { "FIRSTFUSEMACHINE", "OGFUSEMACHINE" },
+}
+
+local function localExactAnswer(text)
+    if not text or text == "" then return nil end
+    local l = text:lower()
+    local clean = l
+    clean = clean:gsub("what%s+is", ""):gsub("what%s+are", ""):gsub("what%s+was", ""):gsub("what%s+were", "")
+    clean = clean:gsub("who%s+is", ""):gsub("who%s+was", ""):gsub("when%s+is", ""):gsub("when%s+was", "")
+    clean = clean:gsub("where%s+is", ""):gsub("where%s+are", ""):gsub("how%s+old", ""):gsub("how%s+tall", "")
+    clean = clean:gsub("how%s+many", ""):gsub("how%s+much", ""):gsub("do%s+you%s+know", ""):gsub("can%s+you%s+tell", "")
+    clean = clean:gsub("tell%s+me", ""):gsub("i%s+need", ""):gsub("give%s+me", ""):gsub("what's", ""):gsub("whats", "")
+    clean = clean:gsub("am%s+i", ""):gsub("do%s+i", ""):gsub("did%s+i", ""):gsub("have%s+i", "")
+    clean = clean:gsub("^my%s+", ""):gsub("%s+my%s+", " "):gsub("^sammy[s]?%s+", ""):gsub("^sammys%s+", "")
+    clean = clean:gsub("the%s+", ""):gsub("%f[%a]a%f[%A]", ""):gsub("%f[%a]an%f[%A]", ""):gsub("of%s+", ""):gsub("for%s+", "")
+    clean = clean:gsub("[%?%.%,!]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    clean = clean:gsub("%d+", ""):gsub("%s+", " ")
+    clean = trim(clean)
+    local raw = trim(l:gsub("[%?%.%,!]", ""):gsub("%s+", " "))
+
+    if SAB_MULTI[clean] then return SAB_MULTI[clean][1] end
+    if SAB_MULTI[raw] then return SAB_MULTI[raw][1] end
+    if SAB_DB[clean] then return SAB_DB[clean] end
+    if SAB_DB[raw] then return SAB_DB[raw] end
+
+    local ordinals = {
+        one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9, ten = 10,
+        eleven = 11, twelve = 12, thirteen = 13, fourteen = 14, fifteen = 15, sixteen = 16, seventeen = 17, eighteen = 18,
+    }
+    local numwords = {
+        first = 1, second = 2, third = 3, fourth = 4, fifth = 5, sixth = 6, seventh = 7, eighth = 8, ninth = 9, tenth = 10,
+        eleventh = 11, twelfth = 12, thirteenth = 13, fourteenth = 14, fifteenth = 15, sixteenth = 16, seventeenth = 17, eighteenth = 18,
+    }
+    local suffixes = { [1] = "1st", [2] = "2nd", [3] = "3rd" }
+    local function ord(n) return suffixes[n] or (n .. "th") end
+    local conv = clean
+    for word, n in pairs(numwords) do conv = conv:gsub("%f[%a]" .. word .. "%f[%A]", ord(n)) end
+    for word, n in pairs(ordinals) do conv = conv:gsub("%f[%a]" .. word .. "%f[%A]", tostring(n)) end
+    if conv ~= clean and SAB_DB[conv] then return SAB_DB[conv] end
+    local kind, num2 = conv:match("^(.-)%s+(%d+)$")
+    if kind and num2 then
+        local alt = ord(tonumber(num2)) .. " " .. trim(kind)
+        if SAB_DB[alt] then return SAB_DB[alt] end
+    end
+    local num3, kind2 = conv:match("^(%d+)%s+(.-)$")
+    if num3 and kind2 then
+        local alt = ord(tonumber(num3)) .. " " .. trim(kind2)
+        if SAB_DB[alt] then return SAB_DB[alt] end
+    end
+    return nil
+end
+
+local function localExactAnswers(text)
+    if not text or text == "" then return nil end
+    local l = text:lower()
+    local clean = l
+    clean = clean:gsub("what%s+is", ""):gsub("what%s+are", ""):gsub("what%s+was", ""):gsub("what%s+were", "")
+    clean = clean:gsub("who%s+is", ""):gsub("who%s+was", ""):gsub("when%s+is", ""):gsub("when%s+was", "")
+    clean = clean:gsub("where%s+is", ""):gsub("where%s+are", ""):gsub("how%s+old", ""):gsub("how%s+tall", "")
+    clean = clean:gsub("how%s+many", ""):gsub("how%s+much", ""):gsub("do%s+you%s+know", ""):gsub("can%s+you%s+tell", "")
+    clean = clean:gsub("tell%s+me", ""):gsub("i%s+need", ""):gsub("give%s+me", ""):gsub("what's", ""):gsub("whats", "")
+    clean = clean:gsub("am%s+i", ""):gsub("do%s+i", ""):gsub("did%s+i", ""):gsub("have%s+i", "")
+    clean = clean:gsub("^my%s+", ""):gsub("%s+my%s+", " "):gsub("^sammy[s]?%s+", ""):gsub("^sammys%s+", "")
+    clean = clean:gsub("the%s+", ""):gsub("%f[%a]a%f[%A]", ""):gsub("%f[%a]an%f[%A]", ""):gsub("of%s+", ""):gsub("for%s+", "")
+    clean = clean:gsub("[%?%.%,!]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    clean = clean:gsub("%d+", ""):gsub("%s+", " ")
+    clean = trim(clean)
+    local raw = trim(l:gsub("[%?%.%,!]", ""):gsub("%s+", " "))
+
+    local multi = SAB_MULTI[clean] or SAB_MULTI[raw]
+    if multi then
+        local out = {}
+        for _, v in ipairs(multi) do out[#out + 1] = v end
+        return out
+    end
+
+    local single = localExactAnswer(text)
+    if single then return { single } end
+    return nil
+end
+-- ============================================================
+-- AI QUERY, COMPOSITE RIDDLE SOLVER & REMOTE RESOLVER
+-- ============================================================
+local GROQ_API_KEY = env.GROQ_API_KEY or "AQ.Ab8RN6IBkoyj5cUpARxa9x8oD0Q9kdbJNOgpTdQDwaoul_ajqQ"
+local AI_SYSTEM = table.concat({
+    "You are a riddle-answering bot for the Roblox game STEAL A BRAINROT (SAB).",
+    "1. Reply with ONE single word in ALL CAPS. NOTHING else.",
+    "2. NEVER include spaces.",
+    "3. NEVER repeat the answer.",
+    "4. Write digits for numbers.",
+    "All personal questions refer to SAMMY (SpyderSammy).",
+}, "\n")
+
+local function queryAI(question)
+    if not httpRequest then return nil, "no http executor" end
+    if not GROQ_API_KEY or GROQ_API_KEY == "" then return nil, "GROQ_API_KEY empty" end
+    local body = HS:JSONEncode({
+        model = "llama-3.3-70b-versatile",
+        messages = {
+            { role = "system", content = AI_SYSTEM },
+            { role = "user", content = "/no_think\n" .. tostring(question) },
+        },
+        temperature = 0,
+        max_tokens = 64,
+    })
+    local ok, res = pcall(httpRequest, {
+        Url = "https://api.groq.com/openai/v1/chat/completions",
+        Method = "POST",
+        Headers = { ["Content-Type"] = "application/json", ["Authorization"] = "Bearer " .. GROQ_API_KEY },
+        Body = body,
+    })
+    if not ok then return nil, "http: " .. tostring(res):sub(1, 100) end
+    if not res or not res.Body then return nil, "empty body" end
+    local sc = tonumber(res.StatusCode)
+    if sc and sc ~= 200 then return nil, "HTTP " .. tostring(sc) end
+    local pOk, parsed = pcall(HS.JSONDecode, HS, res.Body)
+    if not pOk or not parsed then return nil, "json fail" end
+    if parsed.error then return nil, "API: " .. tostring(parsed.error.message):sub(1, 100) end
+    local choice = parsed.choices and parsed.choices[1]
+    if not choice then return nil, "no choices" end
+    local answer = trim((choice.message and choice.message.content) or "")
+        :upper():gsub("[%s%?%.%,!\"'`\n\r]+", "")
+    if answer == "" then return nil, "empty answer" end
+    if answer:find(":") then answer = answer:match(":([^:]+)$") or answer end
+    return answer
+end
+
+local function extractTimesMultiplier(text)
+    local l = text:lower()
+    if l:find("twice") then return 2 end
+    if l:find("thrice") then return 3 end
+    local n = l:match("(%d+)%s*times")
+    if n then
+        n = tonumber(n)
+        if n and n >= 2 and n <= 10 then return n end
+    end
+    return nil
+end
+
+local function stripMultiplierText(text)
+    local s = text
+    s = s:gsub("%s*%d+%s*[Tt]imes%s*", " ")
+    s = s:gsub("%s*[Tt]wice%s*", " ")
+    s = s:gsub("%s*[Tt]hrice%s*", " ")
+    s = trim(s)
+    return s ~= "" and s or text
+end
+
+local function stripTrailingNumber(text)
+    return trim(text:gsub("%s+%d+%s*$", ""))
+end
+
+local function splitAllParts(text)
+    local clean = text or ""
+    clean = clean:gsub("%s+add%s+", " and ")
+    clean = clean:gsub("%s*,%s*", " and ")
+    clean = clean:gsub("%s+at%s+the%s+end", " ")
+    clean = clean:gsub("%s+at%s+the%s+start", " ")
+    local parts = {}
+    for part in (clean .. " and "):gmatch("(.-)%s+and%s+") do
+        part = trim(part)
+        if part ~= "" then parts[#parts + 1] = part end
+    end
+    if #parts == 0 then parts[1] = trim(text or "") end
+    return parts
+end
+
+local solveRiddle
+local solveRiddleMulti
+do
+    local function resolvePart(part, cb)
+        local multiplier = extractTimesMultiplier(part)
+        local q = trim(stripTrailingNumber(stripMultiplierText(part)):gsub("%s+at%s+the%s+end%s*$", ""):gsub("%s+at%s+the%s+start%s*$", ""))
+        if q == "" then return nil end
+        local onlyNum = q:match("^%d+$")
+        if onlyNum then return multiplier and string.rep(onlyNum, multiplier) or onlyNum end
+        local a = localExactAnswer(q)
+        if not a then
+            if cb then cb("AI: " .. q:sub(1, 40)) end
+            a = select(1, queryAI(q))
+        end
+        if not a then return nil end
+        local clean = tostring(a):upper():gsub("%s+", ""):gsub("[%?%.%,!\"'`]", "")
+        if clean == "" or clean:find("ATTHEEND") or clean:find("ATTHESTART") or clean == "AND" then return nil end
+        return multiplier and string.rep(clean, multiplier) or clean
+    end
+
+    solveRiddle = function(text, cb)
+        local suffix = text:match("%s*(%d+)%s*$") or text:match("%s*(%d+)[%.,;!?]%s*$")
+        local parts = splitAllParts(text)
+        local answers = {}
+        for _, part in ipairs(parts) do
+            local ok, result = pcall(resolvePart, part, cb)
+            if ok and result and result ~= "" then answers[#answers + 1] = result end
+        end
+        if #answers == 0 then
+            if cb then cb("AI full question") end
+            local a = select(1, queryAI(stripTrailingNumber(text)))
+            if a then
+                local clean = tostring(a):upper():gsub("%s+", ""):gsub("[%?%.%,!\"'`]", ""):gsub("ATTHEEND", ""):gsub("ATTHESTART", "")
+                if suffix and clean:sub(-#suffix) ~= suffix then clean = clean .. suffix end
+                return clean
+            end
+            return nil, "no answer"
+        end
+        local out = table.concat(answers, "")
+        if suffix and out:sub(-#suffix) ~= suffix then out = out .. suffix end
+        return out
+    end
+
+    local function resolvePartMulti(part, cb)
+        local multiplier = extractTimesMultiplier(part)
+        local q = trim(stripTrailingNumber(stripMultiplierText(part)):gsub("%s+at%s+the%s+end%s*$", ""):gsub("%s+at%s+the%s+start%s*$", ""))
+        if q == "" then return nil end
+        local onlyNum = q:match("^%d+$")
+        if onlyNum then return { multiplier and string.rep(onlyNum, multiplier) or onlyNum } end
+        local candidates = localExactAnswers(q)
+        if candidates then
+            local out = {}
+            for _, a in ipairs(candidates) do
+                local clean = tostring(a):upper():gsub("%s+", ""):gsub("[%?%.%,!\"'`]", "")
+                if clean ~= "" and not clean:find("ATTHEEND") and not clean:find("ATTHESTART") and clean ~= "AND" then
+                    out[#out + 1] = multiplier and string.rep(clean, multiplier) or clean
+                end
+            end
+            if #out > 0 then return out end
+        end
+        if cb then cb("AI: " .. q:sub(1, 40)) end
+        local a = select(1, queryAI(q))
+        if not a then return nil end
+        local clean = tostring(a):upper():gsub("%s+", ""):gsub("[%?%.%,!\"'`]", "")
+        if clean == "" or clean:find("ATTHEEND") or clean:find("ATTHESTART") then return nil end
+        return { multiplier and string.rep(clean, multiplier) or clean }
+    end
+
+    solveRiddleMulti = function(text, cb)
+        local suffix = text:match("%s*(%d+)%s*$") or text:match("%s*(%d+)[%.,;!?]%s*$")
+        local parts = splitAllParts(text)
+        local partLists = {}
+        for _, part in ipairs(parts) do
+            local ok, result = pcall(resolvePartMulti, part, cb)
+            if ok and result and #result > 0 then partLists[#partLists + 1] = result end
+        end
+        if #partLists == 0 then
+            if cb then cb("AI full question") end
+            local a = select(1, queryAI(stripTrailingNumber(text)))
+            if a then
+                local clean = tostring(a):upper():gsub("%s+", ""):gsub("[%?%.%,!\"'`]", ""):gsub("ATTHEEND", ""):gsub("ATTHESTART", "")
+                if suffix and clean:sub(-#suffix) ~= suffix then clean = clean .. suffix end
+                return { clean }
+            end
+            return nil, "no answer"
+        end
+        local combos = { "" }
+        for _, list in ipairs(partLists) do
+            local newCombos = {}
+            for _, prefix in ipairs(combos) do
+                for _, ans in ipairs(list) do
+                    newCombos[#newCombos + 1] = prefix .. ans
+                end
+            end
+            combos = newCombos
+            if #combos > 12 then
+                local trimmed = {}
+                for i = 1, 12 do trimmed[i] = combos[i] end
+                combos = trimmed
+            end
+        end
+        local seen, out = {}, {}
+        for _, c in ipairs(combos) do
+            if suffix and c:sub(-#suffix) ~= suffix then c = c .. suffix end
+            if not seen[c] then
+                seen[c] = true
+                out[#out + 1] = c
+            end
+        end
+        return out
+    end
+end
+
+local function resolveNotifyRemote()
+    if _G.PhiNotifyRemote and typeof(_G.PhiNotifyRemote) == "Instance" then
+        return _G.PhiNotifyRemote
+    end
+    if env.ZyrvxNotifyRemote and typeof(env.ZyrvxNotifyRemote) == "Instance" then
+        return env.ZyrvxNotifyRemote
+    end
+
+    local ok, controller = pcall(function()
+        local controllers = RS:FindFirstChild("Controllers")
+        local n = controllers and controllers:FindFirstChild("NotificationController", true)
+        if n then return require(n) end
+    end)
+    if ok and type(controller) == "table" and type(controller.Start) == "function" and getupvalues then
+        local vOk, values = pcall(getupvalues, controller.Start)
+        if vOk and type(values) == "table" then
+            for _, v in pairs(values) do
+                if typeof(v) == "Instance" and (v:IsA("RemoteEvent") or v:IsA("RemoteFunction") or v:IsA("UnreliableRemoteEvent")) then
+                    return v
+                end
+            end
+        end
+    end
+
+    local pkg = RS:FindFirstChild("Packages")
+    if pkg and getconns and debug then
+        local getinfo = debug.getinfo or debug.info
+        for _, subName in ipairs({ "Net", "Network" }) do
+            local net = pkg:FindFirstChild(subName)
+            if net then
+                for _, d in ipairs(net:GetDescendants()) do
+                    if d:IsA("RemoteEvent") or d:IsA("UnreliableRemoteEvent") then
+                        local cOk, cs = pcall(getconns, d.OnClientEvent)
+                        if cOk and type(cs) == "table" then
+                            for _, c in ipairs(cs) do
+                                local f, fn = pcall(function() return c.Function end)
+                                if f and type(fn) == "function" then
+                                    local i, info = pcall(getinfo, fn)
+                                    local src = i and tostring(info.short_src or info.source or "") or ""
+                                    if src:find("NotificationController", 1, true) then
+                                        return d
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+-- ============================================================
+-- GUI STATE, MAIN WINDOW ("ZYRVX"), HELPERS & UI SIZE SLIDER
+-- ============================================================
+local state = {
+    enabled = false,
+    listening = false,
+    autoRedeem = true,
+    secureAnswer = true,
+    autoCopy = true,
+    openFeedOnHit = true,
+    autoListen = true,
+    ignoreSystem = true,
+    duoCount = 0,
+    uiScale = 0.42,
+    model = "FAST",
+}
+
+local oldUi = PG:FindFirstChild("ZyrvxRiddlerUI")
+if oldUi then oldUi:Destroy() end
+local oldLegacy = PG:FindFirstChild("RiddlerUI")
+if oldLegacy then oldLegacy:Destroy() end
+
+local SG = new("ScreenGui", {
+    Name = "ZyrvxRiddlerUI",
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    DisplayOrder = 250,
+    IgnoreGuiInset = true,
+}, PG)
+
+local WIN_W, WIN_H = 320, 560
+local Main = new("Frame", {
+    Name = "Main",
+    AnchorPoint = Vector2.new(0.5, 1),
+    Size = UDim2.fromOffset(WIN_W, WIN_H),
+    Position = UDim2.new(0.5, 0, 1, WIN_H + 40),
+    BackgroundColor3 = C.bg,
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+    Active = true,
+    ZIndex = 1,
+}, SG)
+corner(Main, 12)
+gradient(Main, C.header, C.bgDeep, 90)
+registerRgbBorder(stroke(Main, C.line, 1.8, 0.05), 1.6, 0.1)
+registerRgbPanel(Main, 1.1, 0.15)
+tween(Main, 0.55, { Position = UDim2.new(0.5, 0, 1, -12) }, Enum.EasingStyle.Quint)
+
+local RainFrame = new("Frame", {
+    Name = "RainFrame",
+    Size = UDim2.fromScale(1, 1),
+    BackgroundTransparency = 1,
+    ZIndex = 1,
+    ClipsDescendants = true,
+}, Main)
+corner(RainFrame, 12)
+
+local drops = {}
+for i = 1, 65 do
+    local drop = new("Frame", {
+        Size = UDim2.fromOffset(math.random(1, 2), math.random(6, 16)),
+        Position = UDim2.new(math.random(), 0, math.random(), 0),
+        BackgroundColor3 = C.rain,
+        BackgroundTransparency = math.random(35, 75) / 100,
+        BorderSizePixel = 0,
+        ZIndex = 1,
+    }, RainFrame)
+    corner(drop, 1)
+    drops[i] = { frame = drop, speed = math.random(8, 25) / 10 }
+end
+
+local rainConn = RunService.RenderStepped:Connect(function(dt)
+    for _, d in ipairs(drops) do
+        if d.frame and d.frame.Parent then
+            local pos = d.frame.Position
+            local newY = pos.Y.Scale + d.speed * dt
+            if newY > 1 then
+                d.frame.Position = UDim2.new(math.random(), 0, -0.05, 0)
+                d.frame.BackgroundTransparency = math.random(35, 75) / 100
+                d.frame.Size = UDim2.fromOffset(math.random(1, 2), math.random(6, 16))
+            else
+                d.frame.Position = UDim2.new(pos.X.Scale, 0, newY, 0)
+            end
+        end
+    end
+end)
+
+local InterfaceScale = new("UIScale", { Scale = state.uiScale }, Main)
+
+local Header = new("Frame", {
+    Size = UDim2.new(1, 0, 0, 42),
+    BackgroundColor3 = C.header,
+    BorderSizePixel = 0,
+    ZIndex = 2,
+}, Main)
+corner(Header, 12)
+registerRgbBorder(stroke(Header, C.line, 1.4, 0.08), 1.75, 0.7)
+registerRgbPanel(Header, 1.3, 0.7)
+new("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -12), BackgroundColor3 = C.header, BorderSizePixel = 0, ZIndex = 2 }, Header)
+
+local Logo = new("Frame", {
+    Size = UDim2.fromOffset(24, 24),
+    Position = UDim2.fromOffset(10, 9),
+    BackgroundColor3 = C.panel2,
+    BorderSizePixel = 0,
+    ZIndex = 3,
+}, Header)
+corner(Logo, 12)
+registerRgbBorder(stroke(Logo, C.accHi, 1.6, 0.05), 2.0, 1.3)
+local LogoLbl = label("Z", 12, C.txt, FBK, Enum.TextXAlignment.Center, Logo)
+LogoLbl.Size = UDim2.fromScale(1, 1); LogoLbl.Position = UDim2.fromScale(0, 0); LogoLbl.ZIndex = 4
+registerRgbText(LogoLbl, 2.0, 1.3, true)
+
+local Brand = label("ZYRVX", 14, C.txt, FBK, Enum.TextXAlignment.Left, Header)
+Brand.Size = UDim2.new(0, 110, 0, 18)
+Brand.Position = UDim2.fromOffset(42, 6)
+Brand.ZIndex = 3
+registerRgbText(Brand, 1.85, 0.9, true)
+
+local StatusDot = new("Frame", {
+    Size = UDim2.fromOffset(6, 6),
+    Position = UDim2.fromOffset(42, 28),
+    BackgroundColor3 = C.ok,
+    BorderSizePixel = 0,
+    ZIndex = 3,
+}, Header)
+corner(StatusDot, 3)
+registerRgbText(StatusDot, 1.6, 1.1, false)
+
+local HeaderStatus = label("ready", 8, C.sub, FM, Enum.TextXAlignment.Left, Header)
+HeaderStatus.Size = UDim2.new(0, 120, 0, 10)
+HeaderStatus.Position = UDim2.fromOffset(54, 26)
+HeaderStatus.ZIndex = 3
+registerRgbText(HeaderStatus, 1.3, 1.1, false)
+
+local tabs = { "Test", "Feed", "Settings" }
+local TabButtons = {}
+local TabsFrame = new("Frame", {
+    Size = UDim2.new(0, 108, 0, 22),
+    Position = UDim2.new(1, -148, 0, 10),
+    BackgroundTransparency = 1,
+    ZIndex = 3,
+}, Header)
+for i, name in ipairs(tabs) do
+    local b = new("TextButton", {
+        Size = UDim2.new(1 / 3, -2, 1, 0),
+        Position = UDim2.new((i - 1) / 3, 1, 0, 0),
+        BackgroundColor3 = C.panel,
+        Text = name,
+        TextSize = 9,
+        Font = FB,
+        TextColor3 = C.txt,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+    }, TabsFrame)
+    corner(b, 5)
+    registerRgbBorder(stroke(b, C.line, 1.15, 0.12), 1.5, i * 0.5)
+    registerRgbText(b, 1.45, i * 0.4, false)
+    TabButtons[name] = b
+end
+
+local MinimizeBtn = new("TextButton", {
+    Name = "Minimize",
+    Size = UDim2.fromOffset(26, 22),
+    Position = UDim2.new(1, -36, 0, 10),
+    BackgroundColor3 = C.panel,
+    Text = "—",
+    TextSize = 12,
+    Font = FBK,
+    TextColor3 = C.txt,
+    AutoButtonColor = false,
+    BorderSizePixel = 0,
+    ZIndex = 3,
+}, Header)
+corner(MinimizeBtn, 5)
+registerRgbBorder(stroke(MinimizeBtn, C.line, 1.2, 0.1), 1.6, 1.8)
+registerRgbText(MinimizeBtn, 1.6, 1.8, true)
+
+drag(Header, Main)
+
+local Content = new("Frame", {
+    Size = UDim2.new(1, 0, 1, -42),
+    Position = UDim2.fromOffset(0, 42),
+    BackgroundTransparency = 1,
+    ZIndex = 3,
+}, Main)
+
+local TestPage = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = true, ZIndex = 3 }, Content)
+local FeedPage = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 3 }, Content)
+local SettingsPage = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 3 }, Content)
+
+local function setActiveTab(name)
+    for n, b in pairs(TabButtons) do
+        if n == name then
+            b.BackgroundColor3 = Color3.fromRGB(240, 246, 255)
+            b.TextColor3 = Color3.fromRGB(8, 9, 12)
+        else
+            b.BackgroundColor3 = C.panel
+            b.TextColor3 = C.txt
+        end
+    end
+    TestPage.Visible = (name == "Test")
+    FeedPage.Visible = (name == "Feed")
+    SettingsPage.Visible = (name == "Settings")
+end
+
+for name, b in pairs(TabButtons) do
+    b.MouseButton1Click:Connect(function() setActiveTab(name) end)
+end
+
+local minimized = false
+MinimizeBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    if minimized then
+        tween(Main, 0.2, { Size = UDim2.fromOffset(WIN_W, 42) })
+        MinimizeBtn.Text = "+"
+    else
+        tween(Main, 0.2, { Size = UDim2.fromOffset(WIN_W, WIN_H) })
+        MinimizeBtn.Text = "—"
+    end
+end)
+
+local function makePillRow(parent, yOffset, labelText, init, onChange)
+    local row = new("Frame", {
+        Size = UDim2.new(1, -20, 0, 40),
+        Position = UDim2.fromOffset(10, yOffset),
+        BackgroundColor3 = C.panel,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+    }, parent)
+    corner(row, 8)
+    local rStroke = registerRgbBorder(stroke(row, C.line, 1.3, 0.1), 1.45, yOffset * 0.015)
+    registerRgbPanel(row, 1.2, yOffset * 0.012)
+
+    local lbl = label(labelText, 11, C.txt, FBK, Enum.TextXAlignment.Left, row)
+    lbl.Size = UDim2.new(1, -70, 1, 0)
+    lbl.Position = UDim2.fromOffset(14, 0)
+    lbl.ZIndex = 5
+    registerRgbText(lbl, 1.45, yOffset * 0.015, false)
+
+    local track = new("Frame", {
+        Size = UDim2.fromOffset(46, 22),
+        Position = UDim2.new(1, -58, 0.5, -11),
+        BackgroundColor3 = init and Color3.fromRGB(242, 247, 255) or C.toggleOff,
+        BorderSizePixel = 0,
+        ZIndex = 5,
+    }, row)
+    corner(track, 11)
+    registerRgbBorder(stroke(track, C.line, 1.15, 0.15), 1.5, yOffset * 0.02)
+
+    local knob = new("Frame", {
+        Size = UDim2.fromOffset(18, 18),
+        Position = init and UDim2.new(1, -20, 0.5, -9) or UDim2.fromOffset(2, 2),
+        BackgroundColor3 = init and Color3.fromRGB(8, 9, 12) or Color3.fromRGB(250, 252, 255),
+        BorderSizePixel = 0,
+        ZIndex = 6,
+    }, track)
+    corner(knob, 9)
+
+    local btn = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 7 }, track)
+
+    local s = init
+    local function set(v)
+        if v == s then return end
+        s = v
+        tween(track, 0.14, { BackgroundColor3 = s and Color3.fromRGB(242, 247, 255) or C.toggleOff })
+        tween(knob, 0.14, {
+            Position = s and UDim2.new(1, -20, 0.5, -9) or UDim2.fromOffset(2, 2),
+            BackgroundColor3 = s and Color3.fromRGB(8, 9, 12) or Color3.fromRGB(250, 252, 255),
+        })
+        tween(rStroke, 0.14, { Thickness = s and 1.75 or 1.3 })
+        if onChange then onChange(s) end
+    end
+    btn.MouseButton1Click:Connect(function() set(not s) end)
+    return row, set
+end
+
+local function ghostBtn(text, parent)
+    local b = new("TextButton", {
+        BackgroundColor3 = C.panel2,
+        Text = text,
+        Font = FB,
+        TextSize = 10,
+        TextColor3 = C.txt,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+    }, parent)
+    corner(b, 6)
+    local s = registerRgbBorder(stroke(b, C.line, 1.3, 0.1), 1.55)
+    registerRgbText(b, 1.5, nil, false)
+    b.MouseEnter:Connect(function()
+        tween(b, 0.12, { BackgroundColor3 = C.panel })
+        tween(s, 0.12, { Thickness = 1.85 })
+    end)
+    b.MouseLeave:Connect(function()
+        tween(b, 0.12, { BackgroundColor3 = C.panel2 })
+        tween(s, 0.12, { Thickness = 1.3 })
+    end)
+    return b
+end
+
+local function accentBtn(text, parent)
+    local b = new("TextButton", {
+        BackgroundColor3 = Color3.fromRGB(16, 18, 22),
+        Text = text,
+        Font = FBK,
+        TextSize = 11,
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+    }, parent)
+    corner(b, 6)
+    gradient(b, Color3.fromRGB(55, 62, 76), Color3.fromRGB(6, 7, 10), 90)
+    registerRgbBorder(stroke(b, C.accHi, 1.65, 0.05), 1.8)
+    registerRgbText(b, 1.8, nil, true)
+    b.MouseEnter:Connect(function() tween(b, 0.12, { BackgroundColor3 = Color3.fromRGB(32, 36, 44) }) end)
+    b.MouseLeave:Connect(function() tween(b, 0.12, { BackgroundColor3 = Color3.fromRGB(16, 18, 22) }) end)
+    return b
+end
+
+local function makeSizeSlider(parent, yOffset, minVal, maxVal, initVal, onChange)
+    local row = new("Frame", {
+        Size = UDim2.new(1, -20, 0, 50),
+        Position = UDim2.fromOffset(10, yOffset),
+        BackgroundColor3 = C.panel,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+    }, parent)
+    corner(row, 8)
+    registerRgbBorder(stroke(row, C.line, 1.3, 0.1), 1.45, yOffset * 0.015)
+    registerRgbPanel(row, 1.2, yOffset * 0.012)
+
+    local lbl = label("UI SIZE", 11, C.txt, FBK, Enum.TextXAlignment.Left, row)
+    lbl.Size = UDim2.new(0, 80, 0, 16)
+    lbl.Position = UDim2.fromOffset(14, 6)
+    lbl.ZIndex = 5
+    registerRgbText(lbl, 1.45, yOffset * 0.015, false)
+
+    local valLbl = label(math.floor(initVal * 100 + 0.5) .. "%", 10, C.txt, FBK, Enum.TextXAlignment.Right, row)
+    valLbl.Size = UDim2.new(0, 60, 0, 16)
+    valLbl.Position = UDim2.new(1, -74, 0, 6)
+    valLbl.ZIndex = 5
+    registerRgbText(valLbl, 1.7, yOffset * 0.018, true)
+
+    local rail = new("Frame", {
+        Size = UDim2.new(1, -28, 0, 8),
+        Position = UDim2.fromOffset(14, 30),
+        BackgroundColor3 = C.toggleOff,
+        BorderSizePixel = 0,
+        ZIndex = 5,
+    }, row)
+    corner(rail, 4)
+    registerRgbBorder(stroke(rail, C.line, 1.1, 0.15), 1.5, 2.2)
+
+    local initAlpha = math.clamp((initVal - minVal) / (maxVal - minVal), 0, 1)
+
+    local fill = new("Frame", {
+        Size = UDim2.new(initAlpha, 0, 1, 0),
+        Position = UDim2.fromOffset(0, 0),
+        BackgroundColor3 = Color3.fromRGB(242, 247, 255),
+        BorderSizePixel = 0,
+        ZIndex = 6,
+    }, rail)
+    corner(fill, 4)
+
+    local thumb = new("Frame", {
+        Size = UDim2.fromOffset(16, 16),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(initAlpha, 0, 0.5, 0),
+        BackgroundColor3 = Color3.fromRGB(250, 252, 255),
+        BorderSizePixel = 0,
+        ZIndex = 7,
+    }, rail)
+    corner(thumb, 8)
+    registerRgbBorder(stroke(thumb, C.accHi, 1.4, 0.05), 1.9, 2.5)
+
+    local hitBtn = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 24),
+        Position = UDim2.fromOffset(0, -8),
+        BackgroundTransparency = 1,
+        Text = "",
+        ZIndex = 8,
+    }, rail)
+
+    local sliding = false
+
+    local function applyAlpha(a)
+        a = math.clamp(a, 0, 1)
+        local raw = minVal + (maxVal - minVal) * a
+        local snapped = math.floor(raw * 100 + 0.5) / 100
+        local realAlpha = (snapped - minVal) / (maxVal - minVal)
+        fill.Size = UDim2.new(realAlpha, 0, 1, 0)
+        thumb.Position = UDim2.new(realAlpha, 0, 0.5, 0)
+        valLbl.Text = math.floor(snapped * 100 + 0.5) .. "%"
+        if onChange then onChange(snapped) end
+    end
+
+    local function updateFromInput(posX)
+        local absX = rail.AbsolutePosition.X
+        local absW = math.max(1, rail.AbsoluteSize.X)
+        applyAlpha((posX - absX) / absW)
+    end
+
+    hitBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            sliding = true
+            updateFromInput(input.Position.X)
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    sliding = false
+                end
+            end)
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            updateFromInput(input.Position.X)
+        end
+    end)
+
+    return row
+end
+-- ============================================================
+-- TEST PAGE, FEED PAGE & SETTINGS POPUP
+-- ============================================================
+local TestScroll = new("ScrollingFrame", {
+    Name = "TestScroll",
+    Size = UDim2.fromScale(1, 1),
+    Position = UDim2.fromOffset(0, 0),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = C.accHi,
+    ScrollBarImageTransparency = 0.25,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+    VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+    Active = true,
+    ZIndex = 4,
+}, TestPage)
+
+local ReadyRow = new("Frame", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 6), BackgroundTransparency = 1, ZIndex = 4 }, TestScroll)
+local ReadyDot = new("Frame", { Size = UDim2.fromOffset(7, 7), Position = UDim2.fromOffset(4, 7), BackgroundColor3 = C.ok, BorderSizePixel = 0, ZIndex = 5 }, ReadyRow)
+corner(ReadyDot, 4)
+local ReadyText = label("ready - notify mapped", 11, C.ok, FB, Enum.TextXAlignment.Left, ReadyRow)
+ReadyText.Size = UDim2.new(1, -22, 1, 0); ReadyText.Position = UDim2.fromOffset(18, 0); ReadyText.ZIndex = 5
+registerRgbText(ReadyText, 1.5, 0.3, false)
+
+local aiSet, listenSet
+do
+    local _, s = makePillRow(TestScroll, 32, "AI", state.enabled, function(v) state.enabled = v end)
+    aiSet = s
+    local _, s2 = makePillRow(TestScroll, 74, "LISTEN", state.listening, function(v) state.listening = v end)
+    listenSet = s2
+end
+
+local QLabel = label("QUESTION", 9, C.accHi, FBK, Enum.TextXAlignment.Left, TestScroll)
+QLabel.Size = UDim2.new(1, -20, 0, 12); QLabel.Position = UDim2.fromOffset(14, 122); QLabel.ZIndex = 5
+registerRgbText(QLabel, 1.75, 0.6, true)
+
+local QBox = new("Frame", { Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 136), BackgroundColor3 = C.input, BorderSizePixel = 0, ZIndex = 4 }, TestScroll)
+corner(QBox, 8); registerRgbBorder(stroke(QBox, C.line, 1.35, 0.1), 1.5, 0.8)
+
+local QText = label("waiting for announcement...", 11, C.sub, FM, Enum.TextXAlignment.Left, QBox)
+QText.Size = UDim2.new(1, -16, 1, -8); QText.Position = UDim2.fromOffset(8, 4); QText.TextWrapped = true; QText.TextYAlignment = Enum.TextYAlignment.Top; QText.ZIndex = 5
+
+local ALabel = label("ANSWER (CODE)", 9, C.accHi, FBK, Enum.TextXAlignment.Left, TestScroll)
+ALabel.Size = UDim2.new(1, -20, 0, 12); ALabel.Position = UDim2.fromOffset(14, 186); ALabel.ZIndex = 5
+registerRgbText(ALabel, 1.75, 1.1, true)
+
+local ABox = new("Frame", { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 200), BackgroundColor3 = C.input, BorderSizePixel = 0, ZIndex = 4 }, TestScroll)
+corner(ABox, 8); registerRgbBorder(stroke(ABox, C.accHi, 1.5, 0.08), 1.65, 1.2)
+
+local AnswerInput = new("TextBox", {
+    Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1,
+    Text = "", PlaceholderText = "answer appears here...", PlaceholderColor3 = C.dim,
+    TextColor3 = C.txt, TextSize = 12, Font = FBK, TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Center, ClearTextOnFocus = false, ZIndex = 5,
+}, ABox)
+registerRgbText(AnswerInput, 1.5, 1.4, true)
+
+local BtnRow = new("Frame", { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 246), BackgroundTransparency = 1, ZIndex = 4 }, TestScroll)
+local CopyBtn = ghostBtn("COPY", BtnRow); CopyBtn.Size = UDim2.new(0.30, -4, 1, 0); CopyBtn.Position = UDim2.new(0, 0, 0, 0)
+local ClearBtn = ghostBtn("CLEAR", BtnRow); ClearBtn.Size = UDim2.new(0.30, -4, 1, 0); ClearBtn.Position = UDim2.new(0.315, 0, 0, 0)
+local RedeemBtn = accentBtn("REDEEM", BtnRow); RedeemBtn.Size = UDim2.new(0.37, 0, 1, 0); RedeemBtn.Position = UDim2.new(0.63, 0, 0, 0)
+
+local yBase, gap = 288, 42
+makePillRow(TestScroll, yBase + 0 * gap, "AUTO REDEEM ANSWER", state.autoRedeem, function(v) state.autoRedeem = v end)
+makePillRow(TestScroll, yBase + 1 * gap, "SECURE ANSWER (1-3)", state.secureAnswer, function(v) state.secureAnswer = v end)
+makePillRow(TestScroll, yBase + 2 * gap, "AUTO COPY ANSWER", state.autoCopy, function(v) state.autoCopy = v end)
+makePillRow(TestScroll, yBase + 3 * gap, "OPEN FEED ON HIT", state.openFeedOnHit, function(v) state.openFeedOnHit = v end)
+
+makeSizeSlider(TestScroll, yBase + 4 * gap + 2, 0.35, 1.25, state.uiScale, function(v)
+    state.uiScale = v
+    InterfaceScale.Scale = v
+end)
+
+local SenderBtn = accentBtn("TEST SENDER", TestScroll)
+SenderBtn.Size = UDim2.new(1, -20, 0, 34)
+SenderBtn.Position = UDim2.fromOffset(10, yBase + 4 * gap + 60)
+
+-- FEED PAGE
+local FeedHeader = new("Frame", {
+    Size = UDim2.new(1, -20, 0, 34),
+    Position = UDim2.fromOffset(10, 8),
+    BackgroundTransparency = 1,
+    ZIndex = 4,
+}, FeedPage)
+
+local SolvePill = new("Frame", {
+    Size = UDim2.fromOffset(66, 22),
+    Position = UDim2.fromOffset(0, 6),
+    BackgroundColor3 = C.panel,
+    BorderSizePixel = 0,
+    ZIndex = 4,
+}, FeedHeader)
+corner(SolvePill, 11)
+registerRgbBorder(stroke(SolvePill, C.line, 1.2, 0.12), 1.5, 0.4)
+local SolveLbl = label("0 solved", 10, C.txt, FB, Enum.TextXAlignment.Center, SolvePill)
+SolveLbl.Size = UDim2.fromScale(1, 1)
+SolveLbl.Position = UDim2.fromScale(0, 0)
+SolveLbl.ZIndex = 5
+registerRgbText(SolveLbl, 1.5, 0.4, false)
+
+local ClearLogBtn = ghostBtn("CLEAR", FeedHeader)
+ClearLogBtn.Size = UDim2.fromOffset(56, 24)
+ClearLogBtn.Position = UDim2.new(1, -64, 0.5, -12)
+
+local LogBtn = ghostBtn("LOG", FeedHeader)
+LogBtn.Size = UDim2.fromOffset(44, 24)
+LogBtn.Position = UDim2.new(1, -114, 0.5, -12)
+
+local FeedBox = new("Frame", {
+    Size = UDim2.new(1, -20, 1, -76),
+    Position = UDim2.fromOffset(10, 46),
+    BackgroundColor3 = C.bgDeep,
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+    ZIndex = 4,
+}, FeedPage)
+corner(FeedBox, 8)
+registerRgbBorder(stroke(FeedBox, C.line, 1.35, 0.1), 1.5, 0.9)
+
+local FeedScroll = new("ScrollingFrame", {
+    Size = UDim2.new(1, -12, 1, -12),
+    Position = UDim2.fromOffset(6, 6),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = C.accHi,
+    ScrollBarImageTransparency = 0.25,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    ZIndex = 5,
+}, FeedBox)
+
+local FeedOutput = new("TextLabel", {
+    Size = UDim2.new(1, -6, 0, 0),
+    AutomaticSize = Enum.AutomaticSize.Y,
+    BackgroundTransparency = 1,
+    RichText = true,
+    Text = '<font color="' .. RICH.Dim .. '">waiting for riddles…</font>',
+    TextSize = 12,
+    Font = Enum.Font.Code,
+    TextColor3 = C.txt,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    TextWrapped = true,
+    ZIndex = 6,
+}, FeedScroll)
+
+local feedLines = {}
+local solvedCount = 0
+
+local function feedScrollBottom()
+    task.defer(function()
+        task.wait()
+        local bottom = math.max(0, FeedScroll.AbsoluteCanvasSize.Y - FeedScroll.AbsoluteWindowSize.Y)
+        FeedScroll.CanvasPosition = Vector2.new(0, bottom)
+    end)
+end
+
+local function feedAppend(line)
+    feedLines[#feedLines + 1] = line
+    if #feedLines > 250 then table.remove(feedLines, 1) end
+    FeedOutput.Text = table.concat(feedLines, "\n")
+    feedScrollBottom()
+end
+
+local function feedReplaceLast(line)
+    if #feedLines == 0 then return feedAppend(line) end
+    feedLines[#feedLines] = line
+    FeedOutput.Text = table.concat(feedLines, "\n")
+    feedScrollBottom()
+end
+
+local function feedClear()
+    feedLines = {}
+    solvedCount = 0
+    SolveLbl.Text = "0 solved"
+    FeedOutput.Text = '<font color="' .. RICH.Dim .. '">waiting for riddles…</font>'
+    FeedScroll.CanvasPosition = Vector2.new(0, 0)
+end
+ClearLogBtn.MouseButton1Click:Connect(feedClear)
+
+-- SETTINGS POPUP (ELECTRIC B&W RGB)
+local function buildSettingsFloat()
+    if SG:FindFirstChild("SettingsFloat") then SG.SettingsFloat:Destroy() end
+    local W, H = 260, 200
+    local P = new("Frame", {
+        Name = "SettingsFloat",
+        Size = UDim2.fromOffset(W, H),
+        Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2),
+        BackgroundColor3 = C.bg,
+        BorderSizePixel = 0,
+        Active = true,
+        ClipsDescendants = true,
+        ZIndex = 15,
+    }, SG)
+    corner(P, 12)
+    registerRgbBorder(stroke(P, C.line, 1.6, 0.05), 1.65, 0.3)
+    gradient(P, C.header, C.bgDeep, 90)
+    registerRgbPanel(P, 1.15, 0.3)
+
+    local PH = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 34),
+        BackgroundColor3 = C.header,
+        BorderSizePixel = 0,
+        ZIndex = 16,
+        Active = true,
+    }, P)
+    corner(PH, 12)
+    registerRgbBorder(stroke(PH, C.line, 1.3, 0.1), 1.7, 0.7)
+    new("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -12), BackgroundColor3 = C.header, BorderSizePixel = 0, ZIndex = 16 }, PH)
+
+    local logo = new("Frame", {
+        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.fromOffset(10, 8),
+        BackgroundColor3 = C.panel2,
+        BorderSizePixel = 0,
+        ZIndex = 17,
+    }, PH)
+    corner(logo, 9)
+    registerRgbBorder(stroke(logo, C.accHi, 1.4, 0.08), 1.9, 1.0)
+
+    local t = label("ZYRVX SETTINGS", 12, C.txt, FBK, Enum.TextXAlignment.Left, PH)
+    t.Size = UDim2.new(0, 140, 1, 0)
+    t.Position = UDim2.fromOffset(34, 0)
+    t.ZIndex = 17
+    registerRgbText(t, 1.8, 0.8, true)
+
+    local X = new("TextButton", {
+        Size = UDim2.fromOffset(22, 22),
+        Position = UDim2.new(1, -28, 0.5, -11),
+        BackgroundColor3 = C.panel2,
+        Text = "X",
+        TextColor3 = C.txt,
+        Font = FBK,
+        TextSize = 11,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 17,
+    }, PH)
+    corner(X, 6)
+    registerRgbBorder(stroke(X, C.line, 1.15, 0.15), 1.6, 1.2)
+    X.MouseButton1Click:Connect(function() P:Destroy() end)
+
+    local function toggleRow(y, labelText, init, onChange)
+        local row = new("Frame", {
+            Size = UDim2.new(1, -20, 0, 42),
+            Position = UDim2.fromOffset(10, y),
+            BackgroundColor3 = C.panel,
+            BorderSizePixel = 0,
+            ZIndex = 16,
+        }, P)
+        corner(row, 8)
+        registerRgbBorder(stroke(row, C.line, 1.25, 0.1), 1.45, y * 0.02)
+        registerRgbPanel(row, 1.2, y * 0.015)
+
+        local lbl = label(labelText, 11, C.txt, FBK, Enum.TextXAlignment.Left, row)
+        lbl.Size = UDim2.new(1, -70, 1, 0)
+        lbl.Position = UDim2.fromOffset(14, 0)
+        lbl.ZIndex = 17
+        registerRgbText(lbl, 1.45, y * 0.02, false)
+
+        local track = new("Frame", {
+            Size = UDim2.fromOffset(46, 22),
+            Position = UDim2.new(1, -58, 0.5, -11),
+            BackgroundColor3 = init and Color3.fromRGB(242, 247, 255) or C.toggleOff,
+            BorderSizePixel = 0,
+            ZIndex = 17,
+        }, row)
+        corner(track, 11)
+        local knob = new("Frame", {
+            Size = UDim2.fromOffset(18, 18),
+            Position = init and UDim2.new(1, -20, 0.5, -9) or UDim2.fromOffset(2, 2),
+            BackgroundColor3 = init and Color3.fromRGB(8, 9, 12) or Color3.fromRGB(250, 252, 255),
+            BorderSizePixel = 0,
+            ZIndex = 18,
+        }, track)
+        corner(knob, 9)
+        local btn = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 19 }, track)
+        local s = init
+        local function set(v)
+            s = v
+            tween(track, 0.14, { BackgroundColor3 = s and Color3.fromRGB(242, 247, 255) or C.toggleOff })
+            tween(knob, 0.14, {
+                Position = s and UDim2.new(1, -20, 0.5, -9) or UDim2.fromOffset(2, 2),
+                BackgroundColor3 = s and Color3.fromRGB(8, 9, 12) or Color3.fromRGB(250, 252, 255),
+            })
+            if onChange then onChange(s) end
+        end
+        btn.MouseButton1Click:Connect(function() set(not s) end)
+        return row
+    end
+
+    toggleRow(44, "AUTO LISTEN", state.autoListen, function(v) state.autoListen = v end)
+    toggleRow(92, "IGNORE SYSTEM PHRASES", state.ignoreSystem, function(v) state.ignoreSystem = v end)
+
+    local duoRow = new("Frame", {
+        Size = UDim2.new(1, -20, 0, 42),
+        Position = UDim2.fromOffset(10, 140),
+        BackgroundColor3 = C.panel,
+        BorderSizePixel = 0,
+        ZIndex = 16,
+    }, P)
+    corner(duoRow, 8)
+    registerRgbBorder(stroke(duoRow, C.line, 1.25, 0.1), 1.45, 2.8)
+    registerRgbPanel(duoRow, 1.2, 2.8)
+
+    local duoLbl = label("DUO MODE (WITH REDEEMER)", 11, C.txt, FBK, Enum.TextXAlignment.Left, duoRow)
+    duoLbl.Size = UDim2.new(1, -110, 1, 0)
+    duoLbl.Position = UDim2.fromOffset(14, 0)
+    duoLbl.ZIndex = 17
+    registerRgbText(duoLbl, 1.45, 2.8, false)
+
+    local duoPill = new("Frame", {
+        Size = UDim2.fromOffset(46, 22),
+        Position = UDim2.new(1, -106, 0.5, -11),
+        BackgroundColor3 = C.panel2,
+        BorderSizePixel = 0,
+        ZIndex = 17,
+    }, duoRow)
+    corner(duoPill, 11)
+    registerRgbBorder(stroke(duoPill, C.line, 1.1, 0.15), 1.5, 3.0)
+
+    local duoPl = label("0/2", 10, C.txt, FB, Enum.TextXAlignment.Center, duoPill)
+    duoPl.Size = UDim2.fromScale(1, 1)
+    duoPl.Position = UDim2.fromScale(0, 0)
+    duoPl.ZIndex = 18
+
+    local duoTrack = new("Frame", {
+        Size = UDim2.fromOffset(46, 22),
+        Position = UDim2.new(1, -58, 0.5, -11),
+        BackgroundColor3 = C.toggleOff,
+        BorderSizePixel = 0,
+        ZIndex = 17,
+    }, duoRow)
+    corner(duoTrack, 11)
+    local duoKnob = new("Frame", {
+        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.fromOffset(2, 2),
+        BackgroundColor3 = Color3.fromRGB(250, 252, 255),
+        BorderSizePixel = 0,
+        ZIndex = 18,
+    }, duoTrack)
+    corner(duoKnob, 9)
+
+    local duoClick = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 19 }, duoRow)
+    local function applyDuoVisual()
+        local n = state.duoCount
+        duoPl.Text = n .. "/2"
+        if n > 0 then
+            duoTrack.BackgroundColor3 = Color3.fromRGB(242, 247, 255)
+            duoKnob.Position = UDim2.new(1, -20, 0.5, -9)
+            duoKnob.BackgroundColor3 = Color3.fromRGB(8, 9, 12)
+        else
+            duoTrack.BackgroundColor3 = C.toggleOff
+            duoKnob.Position = UDim2.fromOffset(2, 2)
+            duoKnob.BackgroundColor3 = Color3.fromRGB(250, 252, 255)
+        end
+    end
+    applyDuoVisual()
+    duoClick.MouseButton1Click:Connect(function()
+        state.duoCount = (state.duoCount + 1) % 3
+        applyDuoVisual()
+    end)
+
+    drag(PH, P)
+end
+
+TabButtons["Settings"].MouseButton1Click:Connect(function()
+    buildSettingsFloat()
+end)
+-- ============================================================
+-- SEND-ANNOUNCEMENT DISPATCH
+-- ============================================================
+local notifyRemoteRef = nil
+local onAnnouncementRef = nil
+
+local function tryResolve()
+    if notifyRemoteRef and notifyRemoteRef.Parent then return notifyRemoteRef end
+    local r = resolveNotifyRemote()
+    if r then
+        notifyRemoteRef = r
+        env.ZyrvxNotifyRemote = r
+    end
+    return notifyRemoteRef
+end
+
+local function fireAnnouncement(txt)
+    txt = trim(txt or "")
+    if txt == "" then return false, "empty" end
+
+    local remote = tryResolve()
+    local method = nil
+
+    if remote and typeof(firesignal) == "function" then
+        local ok = pcall(function()
+            firesignal(remote.OnClientEvent, txt, 5.5, "Sounds.Sfx.Blop", "Top", 2678001507)
+        end)
+        if ok then method = "firesignal" end
+    end
+
+    if not method and remote and typeof(getconns) == "function" then
+        local ok = pcall(function()
+            local conns = getconns(remote.OnClientEvent)
+            if type(conns) == "table" then
+                for _, c in ipairs(conns) do
+                    pcall(function()
+                        if c.Enabled ~= false then
+                            c:Fire(txt, 5.5, "Sounds.Sfx.Blop", "Top", 2678001507)
+                        end
+                    end)
+                end
+            end
+        end)
+        if ok then method = "getconnections" end
+    end
+
+    if not method and onAnnouncementRef then
+        pcall(onAnnouncementRef, txt, 5.5, "Sounds.Sfx.Blop", "Top", 2678001507)
+        method = "local"
+    end
+
+    return method ~= nil, method or "unresolved"
+end
+
+-- ============================================================
+-- TEST SENDER POPUP
+-- ============================================================
+local function buildTestSender()
+    if SG:FindFirstChild("TestSender") then SG.TestSender:Destroy() end
+    local W, H = 300, 178
+    local P = new("Frame", {
+        Name = "TestSender",
+        Size = UDim2.fromOffset(W, H),
+        Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2),
+        BackgroundColor3 = C.bg,
+        BorderSizePixel = 0,
+        Active = true,
+        ZIndex = 10,
+    }, SG)
+    corner(P, 12)
+    registerRgbBorder(stroke(P, C.line, 1.6, 0.05), 1.65, 0.4)
+    gradient(P, C.header, C.bgDeep, 90)
+    registerRgbPanel(P, 1.15, 0.4)
+
+    local PH = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 34),
+        BackgroundColor3 = C.header,
+        BorderSizePixel = 0,
+        ZIndex = 11,
+    }, P)
+    corner(PH, 12)
+    registerRgbBorder(stroke(PH, C.line, 1.3, 0.1), 1.7, 0.8)
+    new("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -12), BackgroundColor3 = C.header, BorderSizePixel = 0, ZIndex = 11 }, PH)
+
+    local logo = new("Frame", {
+        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.fromOffset(10, 8),
+        BackgroundColor3 = C.panel2,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, PH)
+    corner(logo, 9)
+    registerRgbBorder(stroke(logo, C.accHi, 1.4, 0.08), 1.9, 1.1)
+
+    local t = label("ZYRVX TEST SENDER", 12, C.txt, FBK, Enum.TextXAlignment.Left, PH)
+    t.Size = UDim2.new(1, -70, 1, 0)
+    t.Position = UDim2.fromOffset(34, 0)
+    t.ZIndex = 12
+    registerRgbText(t, 1.8, 0.9, true)
+
+    local X = new("TextButton", {
+        Size = UDim2.fromOffset(22, 22),
+        Position = UDim2.new(1, -28, 0.5, -11),
+        BackgroundColor3 = C.panel2,
+        Text = "X",
+        TextColor3 = C.txt,
+        Font = FBK,
+        TextSize = 10,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, PH)
+    corner(X, 6)
+    registerRgbBorder(stroke(X, C.line, 1.15, 0.15), 1.6, 1.3)
+    X.MouseButton1Click:Connect(function() P:Destroy() end)
+
+    local sub = label("FAKE RIDDLE  ·  as SpyderSammy", 10, C.sub, FBK, Enum.TextXAlignment.Left, P)
+    sub.Size = UDim2.new(1, -24, 0, 12)
+    sub.Position = UDim2.fromOffset(12, 42)
+    sub.ZIndex = 12
+
+    local Box = new("TextBox", {
+        Size = UDim2.new(1, -24, 0, 40),
+        Position = UDim2.fromOffset(12, 58),
+        BackgroundColor3 = C.input,
+        BorderSizePixel = 0,
+        PlaceholderText = "type the announcement to fire...",
+        PlaceholderColor3 = C.dim,
+        Text = "",
+        TextColor3 = C.txt,
+        ClearTextOnFocus = false,
+        Font = FM,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        TextWrapped = true,
+        MultiLine = true,
+        ZIndex = 12,
+    }, P)
+    corner(Box, 6)
+    registerRgbBorder(stroke(Box, C.line, 1.3, 0.1), 1.5, 1.5)
+    new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 6), PaddingRight = UDim.new(0, 8) }, Box)
+
+    local SampleBtn = ghostBtn("SAMPLE", P)
+    SampleBtn.Size = UDim2.fromOffset(120, 30)
+    SampleBtn.Position = UDim2.fromOffset(12, 106)
+    SampleBtn.ZIndex = 12
+
+    local SendBtn = accentBtn("SEND", P)
+    SendBtn.Size = UDim2.fromOffset(132, 30)
+    SendBtn.Position = UDim2.new(1, -144, 0, 106)
+    SendBtn.ZIndex = 12
+
+    local note = label("posts as SpyderSammy through the same top-notification handler - client side only", 9, C.dim, FM, Enum.TextXAlignment.Left, P)
+    note.Size = UDim2.new(1, -24, 0, 24)
+    note.Position = UDim2.fromOffset(12, 142)
+    note.TextWrapped = true
+    note.ZIndex = 12
+
+    local samples = {
+        "what is my real name",
+        "how old am i",
+        "what is my favorite color",
+        "what is my favorite food",
+        "what is my cats name",
+        "what is the name of the game",
+        "who made steal a brainrot",
+        "what is my favorite number",
+        "what is my name twice",
+        "where do i live",
+        "what event did pot pumpkin come out in",
+        "what craft did the la supreme come from",
+    }
+    SampleBtn.MouseButton1Click:Connect(function()
+        Box.Text = samples[math.random(1, #samples)]
+    end)
+
+    local function doSend()
+        local txt = trim(Box.Text)
+        if txt == "" then return end
+        local ok, method = fireAnnouncement(txt)
+        local tag = ok and ('<font color="' .. RICH.Green .. '">') or ('<font color="' .. RICH.Red .. '">')
+        feedAppend(tag .. '[sender] ' .. tostring(method) .. '</font>')
+        Box.Text = ""
+    end
+
+    SendBtn.MouseButton1Click:Connect(doSend)
+    Box.FocusLost:Connect(function(enter)
+        if enter then doSend() end
+    end)
+
+    drag(PH, P)
+end
+
+SenderBtn.MouseButton1Click:Connect(buildTestSender)
+
+-- ============================================================
+-- SOLVE LOG POPUP
+-- ============================================================
+local function buildSolveLog()
+    if SG:FindFirstChild("SolveLog") then SG.SolveLog:Destroy() end
+    local W, H = 320, 320
+    local P = new("Frame", {
+        Name = "SolveLog",
+        Size = UDim2.fromOffset(W, H),
+        Position = UDim2.new(0.5, -W / 2 - 20, 0.5, -H / 2 + 40),
+        BackgroundColor3 = C.bgDeep,
+        BorderSizePixel = 0,
+        Active = true,
+        ZIndex = 10,
+    }, SG)
+    corner(P, 12)
+    registerRgbBorder(stroke(P, C.line, 1.6, 0.05), 1.65, 0.5)
+
+    local PH = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 34),
+        BackgroundColor3 = C.header,
+        BorderSizePixel = 0,
+        ZIndex = 11,
+        Active = true,
+    }, P)
+    corner(PH, 12)
+    registerRgbBorder(stroke(PH, C.line, 1.3, 0.1), 1.7, 0.9)
+    new("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -12), BackgroundColor3 = C.header, BorderSizePixel = 0, ZIndex = 11 }, PH)
+
+    local logo = new("Frame", {
+        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.fromOffset(10, 8),
+        BackgroundColor3 = C.panel2,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, PH)
+    corner(logo, 9)
+    registerRgbBorder(stroke(logo, C.accHi, 1.4, 0.08), 1.9, 1.2)
+
+    local t = label("ZYRVX SOLVE LOG", 12, C.txt, FBK, Enum.TextXAlignment.Left, PH)
+    t.Size = UDim2.new(0, 130, 1, 0)
+    t.Position = UDim2.fromOffset(34, 0)
+    t.ZIndex = 12
+    registerRgbText(t, 1.8, 1.0, true)
+
+    local countLbl = label("0 solved", 10, C.sub, FM, Enum.TextXAlignment.Left, PH)
+    countLbl.Size = UDim2.new(0, 70, 1, 0)
+    countLbl.Position = UDim2.fromOffset(162, 0)
+    countLbl.ZIndex = 12
+
+    local Clear = new("TextButton", {
+        Size = UDim2.fromOffset(52, 22),
+        Position = UDim2.new(1, -82, 0.5, -11),
+        BackgroundColor3 = Color3.fromRGB(242, 247, 255),
+        Text = "Clear",
+        TextColor3 = Color3.fromRGB(8, 9, 12),
+        Font = FBK,
+        TextSize = 10,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, PH)
+    corner(Clear, 6)
+
+    local X = new("TextButton", {
+        Size = UDim2.fromOffset(22, 22),
+        Position = UDim2.new(1, -28, 0.5, -11),
+        BackgroundColor3 = C.panel2,
+        Text = "X",
+        TextColor3 = C.txt,
+        Font = FBK,
+        TextSize = 11,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, PH)
+    corner(X, 6)
+    X.MouseButton1Click:Connect(function() P:Destroy() end)
+
+    local Body = new("ScrollingFrame", {
+        Size = UDim2.new(1, -20, 1, -46),
+        Position = UDim2.fromOffset(10, 40),
+        BackgroundColor3 = C.bgDeep,
+        BorderSizePixel = 0,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollBarThickness = 3,
+        ScrollBarImageColor3 = C.accHi,
+        ScrollBarImageTransparency = 0.25,
+        ZIndex = 12,
+    }, P)
+    corner(Body, 8)
+
+    local bodyLbl = new("TextLabel", {
+        Size = UDim2.new(1, -12, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        RichText = true,
+        Text = "",
+        TextSize = 12,
+        Font = Enum.Font.Code,
+        TextColor3 = C.txt,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        TextWrapped = true,
+        Position = UDim2.fromOffset(6, 6),
+        ZIndex = 13,
+    }, Body)
+
+    local lines = {}
+    local count = 0
+
+    local function refresh()
+        bodyLbl.Text = table.concat(lines, "\n")
+        countLbl.Text = count .. " solved"
+        task.defer(function()
+            task.wait()
+            Body.CanvasPosition = Vector2.new(0, math.max(0, Body.AbsoluteCanvasSize.Y - Body.AbsoluteWindowSize.Y))
+        end)
+    end
+
+    Clear.MouseButton1Click:Connect(function()
+        lines = {}; count = 0; refresh()
+    end)
+
+    drag(PH, P)
+
+    local api = {}
+    api.add = function(question, answer)
+        count = count + 1
+        local ts = os.date("%H:%M:%S")
+        lines[#lines + 1] = '<font color="' .. RICH.Dim .. '">[' .. ts .. ']</font> '
+            .. '<font color="' .. RICH.Amber .. '">Q:</font> '
+            .. '<font color="' .. RICH.White .. '">' .. stripRich(question):sub(1, 70) .. '</font>'
+        lines[#lines + 1] = '<font color="' .. RICH.Purp .. '">   → </font>'
+            .. '<font color="' .. RICH.Green .. '">' .. tostring(answer or "?") .. '</font>'
+        lines[#lines + 1] = ""
+        refresh()
+    end
+    return api
+end
+
+local activeSolveLog = nil
+LogBtn.MouseButton1Click:Connect(function()
+    activeSolveLog = buildSolveLog()
+end)
+
+-- ============================================================
+-- REDEEM + SUBMIT ANSWER
+-- ============================================================
+local function getGameCodeBox()
+    local pg = LP:FindFirstChildOfClass("PlayerGui")
+    if not pg then return nil end
+    local gui = pg:FindFirstChild("Codes")
+    if not gui then return nil end
+    local root = gui:FindFirstChild("Codes") or gui
+    local redeem = root:FindFirstChild("CodeRedeem")
+    local box = redeem and redeem:FindFirstChild("TextBox")
+    if box and box:IsA("TextBox") then return box end
+    for _, item in ipairs(gui:GetDescendants()) do
+        if item:IsA("TextBox") then return item end
+    end
+end
+
+local function fireConns(signal, ...)
+    if typeof(getconns) ~= "function" then return false end
+    local ok, cs = pcall(getconns, signal)
+    if not ok or type(cs) ~= "table" then return false end
+    local args = table.pack(...)
+    local fired = false
+    for _, c in ipairs(cs) do
+        local ok2 = pcall(function()
+            if c.Enabled ~= false then
+                if args.n > 0 then
+                    c:Fire(table.unpack(args, 1, args.n))
+                else
+                    c:Fire(true)
+                end
+            end
+        end)
+        fired = fired or ok2
+    end
+    return fired
+end
+
+local function submitAnswer(answer)
+    local box = getGameCodeBox()
+    if not box then return false, "code box not found" end
+    answer = tostring(answer or ""):upper():gsub("%s+", "")
+    if answer == "" then return false, "empty" end
+
+    pcall(function() box.Text = "" end)
+    task.wait(0.04)
+    pcall(function() box.Text = answer end)
+    for _ = 1, 8 do
+        task.wait(0.04)
+        if box.Text == answer then break end
+        pcall(function() box.Text = answer end)
+    end
+    task.wait(0.08)
+
+    local submitted = false
+
+    if fireConns(box.FocusLost, true) then submitted = true end
+    task.wait(0.05)
+
+    pcall(function()
+        local parent = box.Parent
+        if not parent then return end
+        for _, child in ipairs(parent:GetDescendants()) do
+            if child:IsA("TextButton") or child:IsA("ImageButton") then
+                local t = ((child.Text or "") .. (child.Name or "")):lower()
+                if t:find("redeem") or t:find("submit") or t:find("enter") or t:find("claim") then
+                    fireConns(child.MouseButton1Click)
+                    pcall(function() child:Activate() end)
+                    submitted = true
+                    return
+                end
+            end
+        end
+    end)
+    task.wait(0.05)
+
+    if not submitted then
+        pcall(function()
+            if typeof(keypress) == "function" then
+                keypress(0x0D)
+                task.wait(0.04)
+                if typeof(keyrelease) == "function" then keyrelease(0x0D) end
+                submitted = true
+            end
+        end)
+        if not submitted then
+            pcall(function()
+                local vim = game:GetService("VirtualInputManager")
+                if vim then
+                    vim:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+                    task.wait(0.04)
+                    vim:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+                    submitted = true
+                end
+            end)
+        end
+    end
+
+    pcall(function() box:ReleaseFocus(false) end)
+
+    return true, submitted and "answer submitted" or "answer typed"
+end
+
+local function setClipboardSafe(text)
+    if not text or text == "" then return end
+    if setclipboard then
+        pcall(setclipboard, text)
+    elseif toclipboard then
+        pcall(toclipboard, text)
+    end
+end
+
+CopyBtn.MouseButton1Click:Connect(function()
+    if AnswerInput.Text ~= "" then
+        setClipboardSafe(AnswerInput.Text)
+        CopyBtn.Text = "COPIED"
+        task.delay(0.5, function()
+            if CopyBtn.Parent then CopyBtn.Text = "COPY" end
+        end)
+    end
+end)
+
+ClearBtn.MouseButton1Click:Connect(function()
+    AnswerInput.Text = ""
+    QText.Text = "waiting for announcement..."
+    QText.TextColor3 = C.sub
+end)
+
+RedeemBtn.MouseButton1Click:Connect(function()
+    local a = AnswerInput.Text
+    if a ~= "" then
+        local ok, msg = submitAnswer(a)
+        local tag = ok and ('<font color="' .. RICH.Green .. '">') or ('<font color="' .. RICH.Red .. '">')
+        feedAppend(tag .. '[redeem] ' .. tostring(msg or "sent") .. '</font>')
+    end
+end)
+
+-- ============================================================
+-- NOTIFY LISTENER + SOLVER PIPELINE
+-- ============================================================
+local listenConn = nil
+
+local POSITIONS = {
+    Top = true, Bottom = true, Center = true, Middle = true, Left = true, Right = true,
+    TopRight = true, TopLeft = true, BottomRight = true, BottomLeft = true,
+}
+local function looksLikeAnnouncement(...)
+    local args = table.pack(...)
+    if args.n == 0 or typeof(args[1]) ~= "string" then return false end
+    for i = 2, args.n do
+        local v = args[i]
+        if typeof(v) == "string" and (v:find("Sounds%.") or v:find("rbxassetid") or POSITIONS[v]) then
+            return true
+        end
+    end
+    return false
+end
+
+local solving = false
+local function onAnnouncement(...)
+    if not state.enabled or not state.listening then return end
+    local text = trim(stripRich(tostring((...) or "")))
+    if text == "" or solving then return end
+    if state.ignoreSystem and #text < 3 then return end
+
+    QText.Text = text
+    QText.TextColor3 = C.txt
+
+    local ts = os.date("%H:%M:%S")
+    local hitLine = '<font color="' .. RICH.Dim .. '">[' .. ts .. ']</font> '
+        .. '<font color="' .. RICH.Amber .. '">Q:</font> '
+        .. '<font color="' .. RICH.White .. '">' .. text:sub(1, 80) .. '</font>'
+    feedAppend(hitLine)
+    feedAppend('<font color="' .. RICH.Dim .. '">   ⟳ thinking…</font>')
+
+    solving = true
+    task.spawn(function()
+        local answers
+        if state.secureAnswer then
+            answers = solveRiddleMulti(text, function(msg)
+                feedReplaceLast('<font color="' .. RICH.Dim .. '">   ⟳ ' .. tostring(msg) .. '</font>')
+            end)
+        else
+            local single = solveRiddle(text, function(msg)
+                feedReplaceLast('<font color="' .. RICH.Dim .. '">   ⟳ ' .. tostring(msg) .. '</font>')
+            end)
+            if single then answers = { single } end
+        end
+
+        if answers and #answers > 0 then
+            local primary = answers[1]
+            AnswerInput.Text = primary
+            if state.autoCopy then setClipboardSafe(primary) end
+
+            local feedAns = primary
+            if #answers > 1 then
+                feedAns = feedAns .. "  (+" .. (#answers - 1) .. " alt)"
+            end
+            feedReplaceLast('<font color="' .. RICH.Purp .. '">   → </font>'
+                .. '<font color="' .. RICH.Green .. '">' .. feedAns .. '</font>')
+
+            if activeSolveLog and activeSolveLog.add then
+                activeSolveLog.add(text, table.concat(answers, ", "))
+            end
+
+            if state.autoRedeem then
+                for i, ans in ipairs(answers) do
+                    local _, msg = submitAnswer(ans)
+                    if msg then
+                        local prefix = (#answers > 1) and ("(" .. i .. "/" .. #answers .. ") ") or ""
+                        feedAppend('<font color="' .. RICH.Dim .. '">   ' .. prefix .. tostring(msg) .. '</font>')
+                    end
+                    if i < #answers then task.wait(0.7) end
+                end
+            end
+            solvedCount = solvedCount + 1
+            SolveLbl.Text = solvedCount .. " solved"
+            if state.openFeedOnHit and FeedPage.Visible == false then
+                setActiveTab("Feed")
+            end
+        else
+            feedReplaceLast('<font color="' .. RICH.Red .. '">   ✗ no answer</font>')
+        end
+        solving = false
+    end)
+end
+onAnnouncementRef = onAnnouncement
+
+task.spawn(function()
+    local r = tryResolve()
+    if r and (r:IsA("RemoteEvent") or r:IsA("UnreliableRemoteEvent")) then
+        listenConn = r.OnClientEvent:Connect(function(...)
+            if looksLikeAnnouncement(...) then
+                local raw = stripRich(tostring((...) or ""))
+                local lower = raw:lower()
+                if state.autoListen and lower:find("riddle", 1, true) then
+                    if not state.enabled and aiSet then aiSet(true) end
+                    if not state.listening and listenSet then listenSet(true) end
+                end
+                pcall(onAnnouncement, ...)
+            end
+        end)
+        StatusDot.BackgroundColor3 = C.ok
+        HeaderStatus.Text = "ready - notify mapped"
+        ReadyText.Text = "ready - notify mapped"
+    else
+        StatusDot.BackgroundColor3 = C.err
+        HeaderStatus.Text = "notify missing"
+        ReadyText.Text = "notify remote not found"
+    end
+    feedAppend('<font color="' .. RICH.Dim .. '">[boot] ZYRVX loaded. notify='
+        .. (notifyRemoteRef and "ok" or "missing") .. '</font>')
+end)
+
+-- ============================================================
+-- STOP
+-- ============================================================
+env.StopZyrvx = function()
+    if listenConn then pcall(function() listenConn:Disconnect() end); listenConn = nil end
+    if rgbConn then pcall(function() rgbConn:Disconnect() end); rgbConn = nil end
+    if rainConn then pcall(function() rainConn:Disconnect() end); rainConn = nil end
+    if SG then SG:Destroy() end
+end
+env.StopRiddler = env.StopZyrvx
+
+setActiveTab("Test")
+print("[ZYRVX] loaded — Electric B&W RGB Edition (6 balanced parts / UI slider / no head tag)")
