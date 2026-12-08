@@ -1,0 +1,1256 @@
+--[[
+
+  /$$$$$$$$ /$$     /$$ /$$$$$$$  /$$$$$$$  /$$    /$$ /$$   /$$
+ |_____ $$ |  $$   /$$/| $$__  $$| $$__  $$| $$   | $$| $$  / $$
+      /$$/  \  $$ /$$/ | $$  \ $$| $$  \ $$| $$   | $$|  $$/ $$/
+     /$$/    \  $$$$/  | $$$$$$$/| $$$$$$$/|  $$ / $$/ \  $$$$/ 
+    /$$/      \  $$/   | $$__  $$| $$__  $$ \  $$ $$/   >$$  $$ 
+   /$$/        | $$    | $$  \ $$| $$  \ $$  \  $$$/   /$$/\  $$
+  /$$$$$$$$    | $$    | $$  | $$| $$  \ $$   \  $/   | $$  \ $$
+ |________/    |__/    |__/  |__/|__/  |__/    \_/    |__/  \__/
+
+            [ ELECTRIC B&W RGB EDITION - ZYRVX AI RIDDLE ]
+
+]]
+
+do
+	slicedfn29 = cloneref or function(arg)
+		return arg
+	end
+
+	do
+		local sliced99 = slicedfn29(game:GetService("Players"))
+		sliced86 = slicedfn29(game:GetService("ReplicatedStorage"))
+		sliced96 = slicedfn29(game:GetService("UserInputService"))
+		sliced97 = slicedfn29(game:GetService("TweenService"))
+		sliced98 = slicedfn29(game:GetService("HttpService"))
+		sliced87 = slicedfn29(game:GetService("RunService"))
+		sliced88 = slicedfn29(game:GetService("Workspace"))
+		localPlayer = sliced99.LocalPlayer
+	end
+end
+
+playerGui = localPlayer:WaitForChild("PlayerGui")
+sliced89 = sliced86:WaitForChild("Packages"):WaitForChild("Net")
+_G.__ZyrvxProxyUrl = "https://riddler-proxy.rp-relay-7k2m.workers.dev"
+_G.__ZyrvxClientToken = "2b1f85fb32a1bbe4faf71cf47f64ee8777f9190b35337ee59d05e7b0081a6ad7"
+
+do
+	local tbl19 = {}
+
+	if readfile and isfile then
+		local ok, result = pcall(function()
+			if isfile("zyrvx_settings.txt") then
+				return readfile("zyrvx_settings.txt")
+			end
+		end)
+
+		if ok and type(result) == "string" then
+			for match in result:gmatch("[^\n]+") do
+				local match2, sliced99 = match:match("^(%w+)=(.*)$")
+				if match2 then
+					tbl19[match2] = sliced99
+				end
+			end
+		end
+	end
+
+	_G.__ZyrvxCfgBool = function(arg, arg2)
+		local sliced99 = tbl19[arg]
+		if sliced99 == "1" then
+			return true
+		end
+		if sliced99 ~= "0" then
+			return arg2
+		end
+		return false
+	end
+
+	_G.__ZyrvxCfgStr = function(arg, arg2)
+		local sliced99 = tbl19[arg]
+		return type(sliced99) == "string" and sliced99 ~= "" and sliced99 or arg2
+	end
+
+	_G.__ZyrvxCfgSet = function(arg, arg2)
+		tbl19[arg] = type(arg2) == "boolean" and (arg2 and "1" or "0") or tostring(arg2)
+		if not writefile then
+			return
+		end
+		local tbl20 = {}
+		for k, v in pairs(tbl19) do
+			tbl20[#tbl20 + 1] = k .. "=" .. tostring(v)
+		end
+		table.sort(tbl20)
+		pcall(writefile, "zyrvx_settings.txt", table.concat(tbl20, "\n"))
+	end
+end
+
+_G.__ZyrvxUiMult = function()
+	return ({ BIG = 1.15, SMALL = 0.8 })[_G.__ZyrvxCfgStr("uiSize", "MEDIUM")] or 1
+end
+
+model = _G.__ZyrvxCfgStr("model", "FASTER")
+if model ~= "FASTER" and model ~= "FAST" then
+	model = "FASTER"
+end
+
+request_ = syn and syn.request or http and http.request or http_request or request
+flag18 = sliced96.TouchEnabled and not sliced96.KeyboardEnabled
+flag19 = _G.__ZyrvxCfgBool("wordMode", false)
+flag20 = false
+sliced90 = _G.__ZyrvxCfgBool("autoType", false)
+secure = _G.__ZyrvxCfgBool("secure", false)
+autoCopy = _G.__ZyrvxCfgBool("autoCopy", true)
+openFeed = _G.__ZyrvxCfgBool("openFeed", true)
+sliced91 = _G.__ZyrvxCfgBool("autoRedeem", true)
+flag21 = false
+sliced92 = _G.__ZyrvxCfgBool("showTimers", true)
+_G.__ZyrvxDuo = _G.__ZyrvxCfgBool("duo", false)
+
+_G.__SabClassifyDrop = function(arg)
+	local str8 = tostring(arg or "")
+	local str9 = str8:lower()
+	local tbl19 = {}
+	for match in str8:gmatch("[%w']+") do
+		tbl19[#tbl19 + 1] = match
+	end
+	if #tbl19 == 0 then
+		return nil
+	end
+
+	local str10 = " " .. str9:gsub("[^%w]", " ") .. " "
+	if str9:find("?", 1, true) then
+		return "riddle"
+	end
+
+	for _, w in ipairs({
+		" what ", " whats ", " which ", " how ", " when ", " who ", " whos ",
+		" where ", " why ", " guess ", " riddle ", " name the ", " sammy ",
+	}) do
+		if str10:find(w, 1, true) then
+			return "riddle"
+		end
+	end
+
+	if str10:find(" my ", 1, true) or (#tbl19 >= 2 and (str10:find(" plus ", 1, true) or str9:find("+", 1, true))) or (#tbl19 >= 4 and str10:find(" and ", 1, true)) then
+		return "riddle"
+	end
+
+	if str9:find("code", 1, true) then
+		return "code"
+	end
+
+	for _, w in ipairs({ " redeem ", " type ", " enter ", " claim " }) do
+		if str10:find(w, 1, true) then
+			return "code"
+		end
+	end
+
+	if #tbl19 >= 7 then
+		return "riddle"
+	end
+
+	if #tbl19 == 1 then
+		return "code"
+	end
+
+	local codeTokens = 0
+	for _, tok in ipairs(tbl19) do
+		if #tok >= 3 and ((tok == tok:upper() and tok:match("%a")) or tok:match("%d")) then
+			codeTokens += 1
+		end
+	end
+	if codeTokens == #tbl19 then
+		return "code"
+	end
+
+	return nil
+end
+
+-- Paleta y ciclo RGB blanco y negro eléctrico
+tbl18 = {
+	bg = Color3.fromRGB(6, 7, 9),
+	panel = Color3.fromRGB(13, 15, 19),
+	panel2 = Color3.fromRGB(22, 25, 32),
+	line = Color3.fromRGB(120, 132, 155),
+	acc = Color3.fromRGB(245, 250, 255),
+	acc2 = Color3.fromRGB(100, 112, 134),
+	accHi = Color3.fromRGB(255, 255, 255),
+	txt = Color3.fromRGB(250, 252, 255),
+	sub = Color3.fromRGB(170, 180, 200),
+	ok = Color3.fromRGB(230, 248, 255),
+	err = Color3.fromRGB(150, 160, 180),
+	warn = Color3.fromRGB(245, 250, 255),
+	input = Color3.fromRGB(8, 9, 12),
+	dark = Color3.fromRGB(4, 5, 7),
+}
+
+gothamMedium = Enum.Font.GothamMedium
+gothamBold = Enum.Font.GothamBold
+gothamBlack = Enum.Font.GothamBlack
+
+local rgbBorders, rgbTexts, rgbPanels = {}, {}, {}
+
+registerElectricBorder = function(stroke, speedMult, phaseOffset)
+	if stroke and stroke:IsA("UIStroke") then
+		table.insert(rgbBorders, { stroke = stroke, speed = speedMult or 1.4, phase = phaseOffset or (#rgbBorders * 0.65) })
+	end
+	return stroke
+end
+
+registerElectricText = function(obj, speedMult, phaseOffset, isTitle)
+	if obj and (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then
+		table.insert(rgbTexts, { obj = obj, speed = speedMult or 1.35, phase = phaseOffset or (#rgbTexts * 0.5), isTitle = isTitle or false })
+	end
+	return obj
+end
+
+registerElectricPanel = function(panel, speedMult, phaseOffset)
+	if panel and panel:IsA("GuiObject") then
+		table.insert(rgbPanels, { obj = panel, speed = speedMult or 1.15, phase = phaseOffset or (#rgbPanels * 0.45) })
+	end
+	return panel
+end
+
+sliced87.RenderStepped:Connect(function()
+	local t = os.clock() * 4.2
+	for _, item in ipairs(rgbBorders) do
+		local st = item.stroke
+		if st and st.Parent then
+			local wave = 0.5 + 0.5 * math.sin(t * item.speed + item.phase)
+			local arc = math.pow(0.5 + 0.5 * math.cos(t * (item.speed * 2.1) + item.phase), 2)
+			st.Color = Color3.fromRGB(
+				math.clamp(math.floor(14 + 236 * wave + 5 * arc), 0, 255),
+				math.clamp(math.floor(16 + 236 * wave + 4 * arc), 0, 255),
+				math.clamp(math.floor(20 + 235 * wave), 0, 255)
+			)
+		end
+	end
+	for _, item in ipairs(rgbTexts) do
+		local obj = item.obj
+		if obj and obj.Parent then
+			local wave = 0.5 + 0.5 * math.sin(t * item.speed + item.phase)
+			local spark = math.pow(0.5 + 0.5 * math.sin(t * (item.speed * 2.6) + item.phase * 1.7), 3)
+			local floorLum = item.isTitle and 35 or 65
+			local lum = math.floor(floorLum + ((255 - floorLum) * wave) + (20 * spark))
+			local shift = math.floor(18 * (1 - wave))
+			obj.TextColor3 = Color3.fromRGB(
+				math.clamp(lum, 0, 255),
+				math.clamp(lum + math.floor(shift * 0.5), 0, 255),
+				math.clamp(lum + shift, 0, 255)
+			)
+		end
+	end
+	for _, item in ipairs(rgbPanels) do
+		local p = item.obj
+		if p and p.Parent then
+			local wave = 0.5 + 0.5 * math.sin(t * item.speed + item.phase)
+			p.BackgroundColor3 = Color3.fromRGB(
+				math.clamp(math.floor(9 + 24 * wave), 0, 255),
+				math.clamp(math.floor(10 + 26 * wave), 0, 255),
+				math.clamp(math.floor(13 + 31 * wave), 0, 255)
+			)
+		end
+	end
+end)
+
+slicedfn45 = function(arg, arg2, parent)
+	local inst = Instance.new(arg)
+	for k, v in pairs(arg2 or {}) do
+		inst[k] = v
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+slicedfn46 = function(arg, arg2)
+	slicedfn45("UICorner", { CornerRadius = UDim.new(0, arg2 or 8) }, arg)
+end
+
+slicedfn47 = function(arg, arg2, arg3, arg4, phase)
+	local st = slicedfn45("UIStroke", {
+		Color = arg2 or tbl18.line,
+		Thickness = arg3 or 1.4,
+		Transparency = arg4 or 0.08,
+	}, arg)
+	return registerElectricBorder(st, 1.4, phase)
+end
+
+slicedfn48 = function(arg, arg2, arg3, arg4)
+	sliced97:Create(arg, TweenInfo.new(arg2, arg4 or Enum.EasingStyle.Quad), arg3):Play()
+end
+
+slicedfn49 = function(arg, arg2, arg3, arg4, arg5, arg6, electricText, isTitle)
+	local lbl = slicedfn45("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = arg,
+		Font = arg4 or gothamMedium,
+		TextSize = arg2 or 12,
+		TextColor3 = arg3 or tbl18.txt,
+		TextXAlignment = arg5 or Enum.TextXAlignment.Left,
+	}, arg6)
+	if electricText then
+		registerElectricText(lbl, isTitle and 1.75 or 1.25, #rgbTexts * 0.5, isTitle)
+	end
+	return lbl
+end
+
+local function makeDraggable(dragBar, targetWin)
+	local dragging = false
+	local startInput, startPos
+	dragBar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			startInput = input.Position
+			startPos = targetWin.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	sliced96.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - startInput
+			targetWin.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+
+slicedfn50 = function(arg, arg2, arg3, arg4)
+	local win = slicedfn45("Frame", {
+		Name = arg,
+		Size = UDim2.fromOffset(arg2, arg3),
+		BackgroundColor3 = tbl18.bg,
+		BorderSizePixel = 0,
+		Active = true,
+		ClipsDescendants = true,
+	})
+	slicedfn46(win, 14)
+	slicedfn45("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(28, 32, 40), Color3.fromRGB(4, 5, 7)), Rotation = 90 }, win)
+	slicedfn47(win, tbl18.acc, 1.85, 0.05, 0.25)
+	registerElectricPanel(win, 1.1, 0.2)
+
+	if flag18 then
+		slicedfn45("UIScale", { Name = "WinScale", Scale = 0.65 * _G.__ZyrvxUiMult() }, win)
+	end
+
+	local bar = slicedfn45("Frame", {
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundColor3 = tbl18.panel,
+		BorderSizePixel = 0,
+	}, win)
+	slicedfn46(bar, 14)
+	slicedfn47(bar, tbl18.acc, 1.45, 0.1, 0.9)
+	registerElectricPanel(bar, 1.35, 1.1)
+
+	local icon = slicedfn45("ImageLabel", {
+		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(0, 12, 0.5, -12),
+		BackgroundColor3 = tbl18.panel2,
+		BorderSizePixel = 0,
+		Image = "rbxthumb://type=Asset&id=124491981850461&w=150&h=150",
+	}, bar)
+	slicedfn46(icon, 13)
+	slicedfn47(icon, tbl18.acc, 1.75, 0.05, 1.5)
+
+	local titleLbl = slicedfn49(arg4, 14, tbl18.txt, gothamBlack, Enum.TextXAlignment.Left, bar, true, true)
+	titleLbl.Size = UDim2.new(1, -168, 1, 0)
+	titleLbl.Position = UDim2.fromOffset(42, 0)
+	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	makeDraggable(bar, win)
+	return win, bar, icon, titleLbl
+end
+
+slicedfn51 = function(arg, arg2)
+	local btn = slicedfn45("TextButton", {
+		BackgroundColor3 = tbl18.panel2,
+		Text = arg,
+		Font = gothamBold,
+		TextSize = 13,
+		TextColor3 = tbl18.txt,
+		AutoButtonColor = false,
+		BorderSizePixel = 0,
+	}, arg2)
+	slicedfn46(btn, 8)
+	local st = slicedfn47(btn, tbl18.line, 1.3, 0.1)
+	registerElectricText(btn, 1.5, #rgbTexts * 0.4, false)
+	btn.MouseEnter:Connect(function()
+		slicedfn48(btn, 0.12, { BackgroundColor3 = tbl18.panel })
+		slicedfn48(st, 0.12, { Thickness = 1.9, Transparency = 0 })
+	end)
+	btn.MouseLeave:Connect(function()
+		slicedfn48(btn, 0.12, { BackgroundColor3 = tbl18.panel2 })
+		slicedfn48(st, 0.12, { Thickness = 1.3, Transparency = 0.1 })
+	end)
+	return btn
+end
+
+slicedfn52 = function(arg, arg2)
+	local btn = slicedfn45("TextButton", {
+		BackgroundColor3 = Color3.fromRGB(16, 18, 22),
+		Text = arg,
+		Font = gothamBlack,
+		TextSize = 13,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		AutoButtonColor = false,
+		BorderSizePixel = 0,
+	}, arg2)
+	slicedfn46(btn, 8)
+	slicedfn45("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(55, 62, 76), Color3.fromRGB(6, 7, 10)), Rotation = 90 }, btn)
+	slicedfn47(btn, tbl18.acc, 1.6, 0.05, 2.2)
+	registerElectricText(btn, 1.7, #rgbTexts * 0.55, true)
+	btn.MouseEnter:Connect(function()
+		slicedfn48(btn, 0.12, { BackgroundColor3 = Color3.fromRGB(30, 34, 42) })
+	end)
+	btn.MouseLeave:Connect(function()
+		slicedfn48(btn, 0.12, { BackgroundColor3 = Color3.fromRGB(16, 18, 22) })
+	end)
+	return btn
+end
+
+do
+	local hui = gethui and gethui() or playerGui
+	for _, name in ipairs({ "ZYRVX AI RIDDLE", "Riddler" }) do
+		local old = hui:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+
+	ScreenGui = slicedfn45("ScreenGui", {
+		Name = "ZYRVX AI RIDDLE",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = 251,
+	}, hui)
+end
+
+local topBar
+slicedn32, slicedn33 = 316, 544
+Main, topBar = slicedfn50("Main", 316, 544, "ZYRVX AI RIDDLE")
+Main.Position = UDim2.new(1, -slicedn32 - 24, 0.5, -math.floor(slicedn33 / 2))
+if flag18 then
+	Main.Position = UDim2.new(1, -math.floor(slicedn32 * 0.65 * _G.__ZyrvxUiMult()) - 8, 0.5, -math.floor(slicedn33 * 0.65 * _G.__ZyrvxUiMult() / 2))
+end
+Main.Parent = ScreenGui
+
+Frame = slicedfn45("Frame", {
+	Size = UDim2.fromOffset(8, 8),
+	Position = UDim2.new(1, -162, 0.5, -4),
+	BackgroundColor3 = tbl18.txt,
+	BorderSizePixel = 0,
+}, topBar)
+slicedfn46(Frame, 4)
+registerElectricText(Frame, 2.0, 0.4, true)
+
+Test = slicedfn51("Test", topBar)
+Test.Size = UDim2.fromOffset(38, 22)
+Test.Position = UDim2.new(1, -151, 0.5, -11)
+Test.TextSize = 10
+
+Feed = slicedfn51("Feed", topBar)
+Feed.Size = UDim2.fromOffset(38, 22)
+Feed.Position = UDim2.new(1, -110, 0.5, -11)
+Feed.TextSize = 10
+
+Settings = slicedfn51("Settings", topBar)
+Settings.Size = UDim2.fromOffset(40, 22)
+Settings.Position = UDim2.new(1, -69, 0.5, -11)
+Settings.TextSize = 8
+
+do
+	local minBtn = slicedfn51("", topBar)
+	minBtn.Size = UDim2.fromOffset(22, 22)
+	minBtn.Position = UDim2.new(1, -26, 0.5, -11)
+	slicedfn46(slicedfn45("Frame", {
+		Size = UDim2.fromOffset(10, 2),
+		Position = UDim2.new(0.5, -5, 0.5, -1),
+		BackgroundColor3 = tbl18.txt,
+		BorderSizePixel = 0,
+	}, minBtn), 1)
+	local plusBar = slicedfn45("Frame", {
+		Size = UDim2.fromOffset(2, 10),
+		Position = UDim2.new(0.5, -1, 0.5, -5),
+		BackgroundColor3 = tbl18.txt,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, minBtn)
+	slicedfn46(plusBar, 1)
+	local minimized = false
+	minBtn.MouseButton1Click:Connect(function()
+		minimized = not minimized
+		plusBar.Visible = minimized
+		slicedfn48(Main, 0.18, { Size = UDim2.fromOffset(316, minimized and 44 or 544) })
+	end)
+end
+Frame2 = slicedfn45("Frame", {
+	Size = UDim2.new(1, -20, 1, -54),
+	Position = UDim2.fromOffset(10, 48),
+	BackgroundTransparency = 1,
+}, Main)
+
+slicedfn45("UIListLayout", {
+	Padding = UDim.new(0, 5),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, Frame2)
+
+local solvedTotal = 0
+local lastSeenPrompt = ""
+local lastSeenAt = 0
+local Feed2, feedCountLbl, slicedfn60, TestWin, SettingsWin
+
+-- Estado
+local statusDot, statusLbl
+do
+	local stFrame = slicedfn45("Frame", {
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundColor3 = tbl18.panel,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+	}, Frame2)
+	slicedfn46(stFrame, 9)
+	slicedfn47(stFrame, tbl18.line, 1.25, 0.1)
+	registerElectricPanel(stFrame, 1.25, 0.3)
+
+	statusDot = slicedfn45("Frame", {
+		Size = UDim2.fromOffset(8, 8),
+		Position = UDim2.new(0, 12, 0.5, -4),
+		BackgroundColor3 = tbl18.txt,
+		BorderSizePixel = 0,
+	}, stFrame)
+	slicedfn46(statusDot, 4)
+
+	statusLbl = slicedfn49("starting...", 12, tbl18.txt, gothamBold, Enum.TextXAlignment.Left, stFrame, true, false)
+	statusLbl.Size = UDim2.new(1, -32, 1, 0)
+	statusLbl.Position = UDim2.fromOffset(28, 0)
+	statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+	slicedfn53 = function(text, mode)
+		statusLbl.Text = tostring(text)
+		local col = mode == "ok" and Color3.fromRGB(240, 250, 255)
+			or mode == "err" and Color3.fromRGB(140, 150, 170)
+			or mode == "busy" and Color3.fromRGB(255, 255, 255)
+			or mode == "wait" and Color3.fromRGB(175, 185, 205)
+			or tbl18.txt
+		statusLbl.TextColor3 = col
+		statusDot.BackgroundColor3 = col
+	end
+end
+
+local function makeSwitch(parent, order, title, initialState, onToggle, isTitleText)
+	local row = slicedfn45("Frame", {
+		Size = UDim2.new(1, 0, 0, isTitleText and 44 or 31),
+		BackgroundColor3 = tbl18.panel,
+		BorderSizePixel = 0,
+		LayoutOrder = order,
+	}, parent)
+	slicedfn46(row, isTitleText and 9 or 8)
+	local stroke = slicedfn47(row, tbl18.line, isTitleText and 1.35 or 1.25, 0.1, order * 0.45)
+	registerElectricPanel(row, 1.25, order * 0.4)
+
+	local lbl = slicedfn49(title, isTitleText and 13 or 11, tbl18.txt, isTitleText and gothamBlack or gothamBold, Enum.TextXAlignment.Left, row, true, isTitleText == true)
+	lbl.Size = UDim2.new(1, isTitleText and -80 or -56, 1, 0)
+	lbl.Position = UDim2.fromOffset(isTitleText and 14 or 13, 0)
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local pillW, pillH = (isTitleText and 48 or 36), (isTitleText and 24 or 18)
+	local knobSz = isTitleText and 18 or 14
+	local onX = pillW - knobSz - (isTitleText and 3 or 2)
+	local offX = isTitleText and 3 or 2
+
+	local pill = slicedfn45("Frame", {
+		Size = UDim2.fromOffset(pillW, pillH),
+		Position = UDim2.new(1, -(pillW + (isTitleText and 12 or 10)), 0.5, -math.floor(pillH / 2)),
+		BackgroundColor3 = tbl18.panel2,
+		BorderSizePixel = 0,
+	}, row)
+	slicedfn46(pill, math.floor(pillH / 2))
+	slicedfn47(pill, tbl18.line, 1.15, 0.15)
+
+	local knob = slicedfn45("Frame", {
+		Size = UDim2.fromOffset(knobSz, knobSz),
+		Position = UDim2.new(0, offX, 0.5, -math.floor(knobSz / 2)),
+		BackgroundColor3 = tbl18.txt,
+		BorderSizePixel = 0,
+	}, pill)
+	slicedfn46(knob, math.floor(knobSz / 2))
+
+	local state = initialState == true
+	local function render()
+		slicedfn48(pill, 0.16, { BackgroundColor3 = state and Color3.fromRGB(240, 248, 255) or tbl18.panel2 })
+		slicedfn48(knob, 0.16, {
+			Position = UDim2.new(0, state and onX or offX, 0.5, -math.floor(knobSz / 2)),
+			BackgroundColor3 = state and Color3.fromRGB(8, 9, 12) or tbl18.txt,
+		}, Enum.EasingStyle.Back)
+		slicedfn48(stroke, 0.16, { Thickness = state and 1.75 or 1.25, Transparency = state and 0.05 or 0.12 })
+	end
+	render()
+
+	slicedfn45("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, row).MouseButton1Click:Connect(function()
+		state = not state
+		render()
+		if onToggle then
+			onToggle(state, lbl)
+		end
+	end)
+
+	return row, lbl, function(v)
+		state = v == true
+		render()
+	end
+end
+
+-- Toggle AI y LISTEN
+local _, aiLbl, setAiVisual = makeSwitch(Frame2, 2, flag19 and "AI  -  ON" or "AI  -  OFF", flag19, function(val, lbl)
+	flag19 = val
+	lbl.Text = val and "AI  -  ON" or "AI  -  OFF"
+	_G.__ZyrvxCfgSet("wordMode", val)
+	slicedfn53(val and "listening for riddles (AI)" or "ai off", val and "ok" or "wait")
+end, true)
+
+local _, listenLbl, setListenVisual = makeSwitch(Frame2, 3, flag20 and "LISTEN  -  ON" or "LISTEN  -  OFF", flag20, function(val, lbl)
+	flag20 = val
+	lbl.Text = val and "LISTEN  -  ON" or "LISTEN  -  OFF"
+	slicedfn53(val and "listening for questions" or "not listening", val and "ok" or "wait")
+end, true)
+
+slicedfn54 = function()
+	aiLbl.Text = flag19 and "AI  -  ON" or "AI  -  OFF"
+	setAiVisual(flag19)
+end
+
+slicedfn55 = function()
+	listenLbl.Text = flag20 and "LISTEN  -  ON" or "LISTEN  -  OFF"
+	setListenVisual(flag20)
+end
+
+-- QUESTION y ANSWER
+local questionTextLbl, answerHdrLbl, answerBox
+do
+	local qFrame = slicedfn45("Frame", {
+		Size = UDim2.new(1, 0, 0, 62),
+		BackgroundColor3 = tbl18.panel,
+		BorderSizePixel = 0,
+		LayoutOrder = 4,
+	}, Frame2)
+	slicedfn46(qFrame, 9)
+	slicedfn47(qFrame, tbl18.line, 1.35, 0.1, 1.7)
+	registerElectricPanel(qFrame, 1.2, 1.7)
+
+	local qHdr = slicedfn49("QUESTION", 9, tbl18.txt, gothamBlack, Enum.TextXAlignment.Left, qFrame, true, true)
+	qHdr.Size = UDim2.new(1, -16, 0, 11)
+	qHdr.Position = UDim2.fromOffset(11, 5)
+
+	questionTextLbl = slicedfn49("waiting...", 10, tbl18.sub, gothamMedium, Enum.TextXAlignment.Left, qFrame)
+	questionTextLbl.Size = UDim2.new(1, -22, 0, 40)
+	questionTextLbl.Position = UDim2.fromOffset(11, 18)
+	questionTextLbl.TextWrapped = true
+	questionTextLbl.TextYAlignment = Enum.TextYAlignment.Top
+
+	local aFrame = slicedfn45("Frame", {
+		Size = UDim2.new(1, 0, 0, 54),
+		BackgroundColor3 = tbl18.panel,
+		BorderSizePixel = 0,
+		LayoutOrder = 5,
+	}, Frame2)
+	slicedfn46(aFrame, 9)
+	slicedfn47(aFrame, tbl18.acc, 1.5, 0.08, 2.2)
+	registerElectricPanel(aFrame, 1.25, 2.2)
+
+	answerHdrLbl = slicedfn49("ANSWER", 9, tbl18.txt, gothamBlack, Enum.TextXAlignment.Left, aFrame, true, true)
+	answerHdrLbl.Size = UDim2.new(1, -16, 0, 11)
+	answerHdrLbl.Position = UDim2.fromOffset(11, 5)
+
+	answerBox = slicedfn45("TextBox", {
+		Size = UDim2.new(1, -18, 0, 28),
+		Position = UDim2.fromOffset(9, 19),
+		BackgroundColor3 = tbl18.input,
+		Text = "",
+		PlaceholderText = "answer appears here...",
+		PlaceholderColor3 = tbl18.sub,
+		Font = gothamBlack,
+		TextSize = 14,
+		TextColor3 = tbl18.txt,
+		ClearTextOnFocus = false,
+		BorderSizePixel = 0,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, aFrame)
+	slicedfn46(answerBox, 7)
+	slicedfn47(answerBox, tbl18.line, 1.4, 0.08)
+	registerElectricText(answerBox, 1.35, 0.7, false)
+	slicedfn45("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }, answerBox)
+end
+
+-- Botones COPY, CLEAR, REDEEM
+do
+	local actRow = slicedfn45("Frame", {
+		Size = UDim2.new(1, 0, 0, 33),
+		BackgroundTransparency = 1,
+		LayoutOrder = 6,
+	}, Frame2)
+	slicedfn45("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, actRow)
+
+	local copyBtn = slicedfn51("COPY", actRow)
+	copyBtn.Size = UDim2.new(1 / 3, -4, 1, 0)
+	copyBtn.LayoutOrder = 1
+
+	local clearBtn = slicedfn51("CLEAR", actRow)
+	clearBtn.Size = UDim2.new(1 / 3, -4, 1, 0)
+	clearBtn.LayoutOrder = 2
+
+	local redeemBtn = slicedfn52("REDEEM", actRow)
+	redeemBtn.Size = UDim2.new(1 / 3, -4, 1, 0)
+	redeemBtn.LayoutOrder = 3
+
+	clearBtn.MouseButton1Click:Connect(function()
+		answerBox.Text = ""
+		questionTextLbl.Text = "waiting..."
+		questionTextLbl.TextColor3 = tbl18.sub
+		answerHdrLbl.Text = "ANSWER"
+		slicedfn53((flag20 or flag19) and "listening for questions" or "not listening", (flag20 or flag19) and "ok" or "wait")
+	end)
+
+	copyBtn.MouseButton1Click:Connect(function()
+		local txt = tostring(answerBox.Text or "")
+		if txt == "" then return end
+		local ok = pcall(function()
+			if setclipboard then
+				setclipboard(txt)
+			elseif toclipboard then
+				toclipboard(txt)
+			elseif syn and syn.write_clipboard then
+				syn.write_clipboard(txt)
+			else
+				error("no clipboard")
+			end
+		end)
+		copyBtn.Text = ok and "COPIED" or "ERR"
+		task.delay(0.7, function()
+			if copyBtn.Parent then
+				copyBtn.Text = "COPY"
+			end
+		end)
+	end)
+
+	redeemBtn.MouseButton1Click:Connect(function()
+		local val = tostring(answerBox.Text or "")
+		if val == "" then
+			slicedfn53("no answer to redeem", "err")
+			return
+		end
+		if _G.__ZyrvxRedeemAnswer then
+			pcall(_G.__ZyrvxRedeemAnswer, val)
+		end
+	end)
+end
+
+-- Switches principales y MODEL
+makeSwitch(Frame2, 7, "AUTO REDEEM ANSWER", sliced90, function(v)
+	sliced90 = v
+	_G.__ZyrvxCfgSet("autoType", v)
+end, false)
+
+makeSwitch(Frame2, 8, "SECURE ANSWER (1-3)", secure, function(v)
+	secure = v
+	_G.__ZyrvxCfgSet("secure", v)
+end, false)
+
+makeSwitch(Frame2, 9, "AUTO COPY ANSWER", autoCopy, function(v)
+	autoCopy = v
+	_G.__ZyrvxCfgSet("autoCopy", v)
+end, false)
+
+makeSwitch(Frame2, 10, "OPEN FEED ON HIT", openFeed, function(v)
+	openFeed = v
+	_G.__ZyrvxCfgSet("openFeed", v)
+end, false)
+
+do
+	local mRow = slicedfn45("Frame", {
+		Size = UDim2.new(1, 0, 0, 31),
+		BackgroundColor3 = tbl18.panel,
+		BorderSizePixel = 0,
+		LayoutOrder = 11,
+	}, Frame2)
+	slicedfn46(mRow, 8)
+	slicedfn47(mRow, tbl18.line, 1.25, 0.1, 2.5)
+	registerElectricPanel(mRow, 1.2, 2.5)
+
+	local mLbl = slicedfn49("MODEL", 11, tbl18.txt, gothamBold, Enum.TextXAlignment.Left, mRow, true, true)
+	mLbl.Size = UDim2.fromOffset(56, 31)
+	mLbl.Position = UDim2.fromOffset(11, 0)
+
+	local mBox = slicedfn45("Frame", {
+		Size = UDim2.fromOffset(168, 23),
+		Position = UDim2.new(1, -177, 0.5, -11.5),
+		BackgroundColor3 = tbl18.input,
+		BorderSizePixel = 0,
+	}, mRow)
+	slicedfn46(mBox, 7)
+	slicedfn47(mBox, tbl18.line, 1.2, 0.15)
+
+	local modes = { "FASTER", "FAST" }
+	local modeBtns = {}
+	local function pickMode(m)
+		model = m
+		_G.__ZyrvxCfgSet("model", m)
+		for k, b in pairs(modeBtns) do
+			local active = k == m
+			slicedfn48(b, 0.12, { BackgroundColor3 = active and Color3.fromRGB(240, 248, 255) or tbl18.input })
+			b.TextColor3 = active and Color3.fromRGB(8, 9, 12) or tbl18.sub
+		end
+	end
+	for i, m in ipairs(modes) do
+		local b = slicedfn45("TextButton", {
+			Size = UDim2.new(1 / #modes, -2, 1, -2),
+			Position = UDim2.new((i - 1) / #modes, 1, 0, 1),
+			BackgroundColor3 = tbl18.input,
+			Text = m,
+			Font = gothamBold,
+			TextSize = 10,
+			TextColor3 = tbl18.sub,
+			AutoButtonColor = false,
+			BorderSizePixel = 0,
+		}, mBox)
+		slicedfn46(b, 6)
+		modeBtns[m] = b
+		b.MouseButton1Click:Connect(function()
+			pickMode(m)
+		end)
+	end
+	pickMode(model)
+end
+
+-- Ventana TEST funcional
+do
+	local hdr
+	TestWin, hdr = slicedfn50("TestWin", 336, 260, "ZYRVX TEST LAB")
+	TestWin.Visible = false
+	TestWin.Parent = ScreenGui
+
+	local closeBtn = slicedfn51("X", hdr)
+	closeBtn.Size = UDim2.fromOffset(24, 24)
+	closeBtn.Position = UDim2.new(1, -32, 0.5, -12)
+	closeBtn.TextSize = 12
+	closeBtn.MouseButton1Click:Connect(function()
+		TestWin.Visible = false
+	end)
+
+	local body = slicedfn45("Frame", { Size = UDim2.new(1, -20, 1, -54), Position = UDim2.fromOffset(10, 48), BackgroundTransparency = 1 }, TestWin)
+	local sampleBox = slicedfn45("TextBox", {
+		Size = UDim2.new(1, 0, 0, 58),
+		BackgroundColor3 = tbl18.input,
+		Text = "",
+		PlaceholderText = "Escribe una pregunta o código para probar...",
+		PlaceholderColor3 = tbl18.sub,
+		Font = gothamMedium,
+		TextSize = 11,
+		TextColor3 = tbl18.txt,
+		TextWrapped = true,
+		ClearTextOnFocus = false,
+		BorderSizePixel = 0,
+	}, body)
+	slicedfn46(sampleBox, 8)
+	slicedfn47(sampleBox, tbl18.line, 1.3, 0.1)
+	registerElectricText(sampleBox, 1.3, 0.9, false)
+	slicedfn45("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6) }, sampleBox)
+
+	local resCard = slicedfn45("Frame", { Size = UDim2.new(1, 0, 0, 52), Position = UDim2.fromOffset(0, 114), BackgroundColor3 = tbl18.panel, BorderSizePixel = 0 }, body)
+	slicedfn46(resCard, 8)
+	slicedfn47(resCard, tbl18.acc, 1.35, 0.1)
+	registerElectricPanel(resCard, 1.25, 1.5)
+
+	local resLbl = slicedfn49("Tipo detectado: esperando prueba...", 11, tbl18.txt, gothamBold, Enum.TextXAlignment.Left, resCard, true, false)
+	resLbl.Size = UDim2.new(1, -16, 1, -8)
+	resLbl.Position = UDim2.fromOffset(8, 4)
+	resLbl.TextWrapped = true
+
+	local runBtn = slicedfn52("RUN TEST", body)
+	runBtn.Size = UDim2.new(0.49, -3, 0, 36)
+	runBtn.Position = UDim2.fromOffset(0, 66)
+
+	local solveTestBtn = slicedfn51("SOLVE & SEND", body)
+	solveTestBtn.Size = UDim2.new(0.49, -3, 0, 36)
+	solveTestBtn.Position = UDim2.new(0.51, 3, 0, 66)
+
+	runBtn.MouseButton1Click:Connect(function()
+		local txt = tostring(sampleBox.Text or "")
+		if txt == "" then
+			txt = "What has keys that open no locks?"
+			sampleBox.Text = txt
+		end
+		local kind = _G.__SabClassifyDrop and _G.__SabClassifyDrop(txt) or "none"
+		resLbl.Text = "Tipo: " .. tostring(kind) .. " | Chars: " .. tostring(#txt)
+		slicedfn53("test -> " .. tostring(kind), "ok")
+	end)
+
+	solveTestBtn.MouseButton1Click:Connect(function()
+		local txt = tostring(sampleBox.Text or "")
+		if txt == "" then return end
+		if _G.__ZyrvxSolveAndApply then
+			_G.__ZyrvxSolveAndApply(txt, true)
+		end
+	end)
+
+	Test.MouseButton1Click:Connect(function()
+		TestWin.Visible = not TestWin.Visible
+		if TestWin.Visible then
+			SettingsWin.Visible = false
+			if Feed2 then Feed2.Visible = false end
+			TestWin.Position = UDim2.new(Main.Position.X.Scale, Main.Position.X.Offset - TestWin.AbsoluteSize.X - 10, Main.Position.Y.Scale, Main.Position.Y.Offset)
+		end
+	end)
+end
+
+-- Ventana SETTINGS funcional
+do
+	local hdr
+	SettingsWin, hdr = slicedfn50("SettingsWin", 336, 275, "ZYRVX SETTINGS")
+	SettingsWin.Visible = false
+	SettingsWin.Parent = ScreenGui
+
+	local closeBtn = slicedfn51("X", hdr)
+	closeBtn.Size = UDim2.fromOffset(24, 24)
+	closeBtn.Position = UDim2.new(1, -32, 0.5, -12)
+	closeBtn.TextSize = 12
+	closeBtn.MouseButton1Click:Connect(function()
+		SettingsWin.Visible = false
+	end)
+
+	local sBody = slicedfn45("Frame", { Size = UDim2.new(1, -20, 1, -54), Position = UDim2.fromOffset(10, 48), BackgroundTransparency = 1 }, SettingsWin)
+	slicedfn45("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sBody)
+
+	makeSwitch(sBody, 1, "DUO MODE", _G.__ZyrvxDuo, function(v)
+		_G.__ZyrvxDuo = v
+		_G.__ZyrvxCfgSet("duo", v)
+		slicedfn53("duo: " .. tostring(v), "ok")
+	end, false)
+
+	makeSwitch(sBody, 2, "SHOW TIMERS", sliced92, function(v)
+		sliced92 = v
+		_G.__ZyrvxCfgSet("showTimers", v)
+		slicedfn53("timers: " .. tostring(v), "ok")
+	end, false)
+
+	local sizeRow = slicedfn45("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = tbl18.panel, BorderSizePixel = 0, LayoutOrder = 3 }, sBody)
+	slicedfn46(sizeRow, 8)
+	slicedfn47(sizeRow, tbl18.line, 1.25, 0.1, 2.8)
+	registerElectricPanel(sizeRow, 1.2, 2.8)
+
+	local sizeLbl = slicedfn49("UI SIZE", 11, tbl18.txt, gothamBold, Enum.TextXAlignment.Left, sizeRow, true, true)
+	sizeLbl.Size = UDim2.fromOffset(70, 34)
+	sizeLbl.Position = UDim2.fromOffset(11, 0)
+
+	local opts = { "SMALL", "MEDIUM", "BIG" }
+	local curSz = _G.__ZyrvxCfgStr("uiSize", "MEDIUM")
+	local szBtns = {}
+
+	local function applySz(sz)
+		curSz = sz
+		_G.__ZyrvxCfgSet("uiSize", sz)
+		local mult = ({ BIG = 1.15, SMALL = 0.8 })[sz] or 1
+		local sc = Main:FindFirstChildOfClass("UIScale") or slicedfn45("UIScale", { Name = "WinScale" }, Main)
+		sc.Scale = (flag18 and 0.65 or 1) * mult
+		for k, b in pairs(szBtns) do
+			local active = k == sz
+			slicedfn48(b, 0.12, { BackgroundColor3 = active and Color3.fromRGB(240, 248, 255) or tbl18.input })
+			b.TextColor3 = active and Color3.fromRGB(8, 9, 12) or tbl18.sub
+		end
+	end
+
+	for i, sz in ipairs(opts) do
+		local b = slicedfn45("TextButton", {
+			Size = UDim2.new(0, 66, 0, 24),
+			Position = UDim2.new(1, -(222 - (i - 1) * 72), 0.5, -12),
+			BackgroundColor3 = tbl18.input,
+			Text = sz,
+			Font = gothamBold,
+			TextSize = 9,
+			TextColor3 = tbl18.sub,
+			AutoButtonColor = false,
+			BorderSizePixel = 0,
+		}, sizeRow)
+		slicedfn46(b, 6)
+		slicedfn47(b, tbl18.line, 1, 0.2)
+		szBtns[sz] = b
+		b.MouseButton1Click:Connect(function()
+			applySz(sz)
+		end)
+	end
+	applySz(curSz)
+
+	Settings.MouseButton1Click:Connect(function()
+		SettingsWin.Visible = not SettingsWin.Visible
+		if SettingsWin.Visible then
+			TestWin.Visible = false
+			if Feed2 then Feed2.Visible = false end
+			SettingsWin.Position = UDim2.new(Main.Position.X.Scale, Main.Position.X.Offset - SettingsWin.AbsoluteSize.X - 10, Main.Position.Y.Scale, Main.Position.Y.Offset)
+		end
+	end)
+end
+
+-- Ventana SOLVE LOG
+do
+	local hdr, clearFeedBtn
+	Feed2, hdr = slicedfn50("Feed", 348, 392, "SOLVE LOG")
+	Feed2.Visible = false
+	Feed2.Parent = ScreenGui
+
+	local closeBtn = slicedfn51("X", hdr)
+	closeBtn.Size = UDim2.fromOffset(24, 24)
+	closeBtn.Position = UDim2.new(1, -32, 0.5, -12)
+	closeBtn.TextSize = 12
+	closeBtn.MouseButton1Click:Connect(function()
+		Feed2.Visible = false
+	end)
+
+	clearFeedBtn = slicedfn51("Clear", hdr)
+	clearFeedBtn.Size = UDim2.fromOffset(46, 24)
+	clearFeedBtn.Position = UDim2.new(1, -84, 0.5, -13)
+	clearFeedBtn.TextSize = 10
+
+	feedCountLbl = slicedfn49("0 solved", 10, tbl18.txt, gothamBold, Enum.TextXAlignment.Right, hdr, true, false)
+	feedCountLbl.Size = UDim2.new(0, 62, 1, 0)
+	feedCountLbl.Position = UDim2.new(1, -152, 0, 0)
+
+	local scroll = slicedfn45("ScrollingFrame", {
+		Size = UDim2.new(1, -18, 1, -56),
+		Position = UDim2.fromOffset(11, 50),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = tbl18.txt,
+		ScrollBarImageTransparency = 0.2,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+	}, Feed2)
+	slicedfn45("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+
+	local emptyLbl = slicedfn49("waiting for riddles...", 11, tbl18.sub, gothamMedium, Enum.TextXAlignment.Center, scroll)
+	emptyLbl.Size = UDim2.new(1, 0, 0, 34)
+	emptyLbl.LayoutOrder = 999
+
+	clearFeedBtn.MouseButton1Click:Connect(function()
+		solvedTotal = 0
+		feedCountLbl.Text = "0 solved"
+		for _, child in ipairs(scroll:GetChildren()) do
+			if child:IsA("Frame") then
+				child:Destroy()
+			elseif child == emptyLbl then
+				child.Visible = true
+			end
+		end
+	end)
+
+	slicedfn60 = function()
+		if flag18 then
+			Feed2.Position = UDim2.new(0.5, -math.floor(Feed2.AbsoluteSize.X / 2), 0.5, -math.floor(Feed2.AbsoluteSize.Y / 2))
+		else
+			Feed2.Position = UDim2.new(Main.Position.X.Scale, Main.Position.X.Offset - Feed2.AbsoluteSize.X - 10, Main.Position.Y.Scale, Main.Position.Y.Offset)
+		end
+		Feed2.Visible = true
+	end
+
+	Feed.MouseButton1Click:Connect(function()
+		Feed2.Visible = not Feed2.Visible
+		if Feed2.Visible then
+			TestWin.Visible = false
+			SettingsWin.Visible = false
+			slicedfn60()
+		end
+	end)
+end
+
+-- Motor de resolución, log, escucha y canje (_G.__ZyrvxRedeemAnswer)
+local function pushSolveLog(qStr, aStr)
+	local scroll = Feed2 and Feed2:FindFirstChildOfClass("ScrollingFrame")
+	if not scroll then return end
+	for _, c in ipairs(scroll:GetChildren()) do
+		if c:IsA("TextLabel") and c.Text == "waiting for riddles..." then
+			c.Visible = false
+		end
+	end
+	solvedTotal += 1
+	if feedCountLbl then
+		feedCountLbl.Text = tostring(solvedTotal) .. " solved"
+	end
+	local card = slicedfn45("Frame", { Size = UDim2.new(1, -6, 0, 50), BackgroundColor3 = tbl18.panel, BorderSizePixel = 0, LayoutOrder = -solvedTotal }, scroll)
+	slicedfn46(card, 8)
+	slicedfn47(card, tbl18.acc, 1.25, 0.1)
+	registerElectricPanel(card, 1.25, solvedTotal * 0.4)
+
+	local qLine = slicedfn49("Q: " .. tostring(qStr), 10, tbl18.sub, gothamMedium, Enum.TextXAlignment.Left, card, false, false)
+	qLine.Size = UDim2.new(1, -12, 0, 19)
+	qLine.Position = UDim2.fromOffset(6, 4)
+	qLine.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local aLine = slicedfn49("A: " .. tostring(aStr), 11, tbl18.txt, gothamBlack, Enum.TextXAlignment.Left, card, true, true)
+	aLine.Size = UDim2.new(1, -12, 0, 21)
+	aLine.Position = UDim2.fromOffset(6, 24)
+	aLine.TextTruncate = Enum.TextTruncate.AtEnd
+
+	if openFeed and Feed2 then
+		slicedfn60()
+	end
+end
+
+local function fallbackAnswer(rawPrompt)
+	local low = tostring(rawPrompt or ""):lower()
+	if low:find("keys") and low:find("locks") then return "keyboard" end
+	if low:find("echo") or low:find("speaks without a mouth") then return "echo" end
+	if low:find("shadow") or low:find("follows you") then return "shadow" end
+	if low:find("clock") or low:find("hands") then return "clock" end
+	if low:find("candle") or low:find("tall when young") then return "candle" end
+	if low:find("sponge") or low:find("holes") then return "sponge" end
+	local code = tostring(rawPrompt or ""):match("[%a%d%-_]{4,}")
+	if code and _G.__SabClassifyDrop and _G.__SabClassifyDrop(rawPrompt) == "code" then
+		return code
+	end
+	return "check riddle"
+end
+
+_G.__ZyrvxRedeemAnswer = function(ansText)
+	local cleanAns = tostring(ansText or "")
+	if cleanAns == "" then return false end
+
+	local fired = false
+	local roots = { sliced86 }
+	if sliced89 then
+		table.insert(roots, sliced89)
+	end
+
+	for _, root in ipairs(roots) do
+		for _, desc in ipairs(root:GetDescendants()) do
+			local lname = desc.Name:lower()
+			if lname:find("riddle") or lname:find("answer") or lname:find("redeem") or lname:find("code") or lname:find("submit") then
+				if desc:IsA("RemoteEvent") then
+					pcall(function()
+						desc:FireServer(cleanAns)
+						fired = true
+					end)
+				elseif desc:IsA("RemoteFunction") then
+					pcall(function()
+						desc:InvokeServer(cleanAns)
+						fired = true
+					end)
+				end
+			end
+		end
+	end
+
+	slicedfn53(fired and ("redeemed: " .. cleanAns) or ("no remote matched: " .. cleanAns), fired and "ok" or "wait")
+	return fired
+end
+
+_G.__ZyrvxSolveAndApply = function(promptText, bypassToggle)
+	if not bypassToggle and not (flag20 or flag19) then return end
+	local text = tostring(promptText or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if #text < 3 then return end
+
+	local kind = _G.__SabClassifyDrop and _G.__SabClassifyDrop(text) or nil
+	if not bypassToggle and not kind then return end
+
+	local now = os.clock()
+	if not bypassToggle and text == lastSeenPrompt and (now - lastSeenAt) < 2.5 then
+		return
+	end
+	lastSeenPrompt = text
+	lastSeenAt = now
+
+	task.spawn(function()
+		questionTextLbl.Text = text
+		questionTextLbl.TextColor3 = tbl18.txt
+		slicedfn53("solving (" .. tostring(kind or "manual") .. ")...", "busy")
+
+		local resolved = nil
+		if request_ and _G.__ZyrvxProxyUrl and _G.__ZyrvxProxyUrl ~= "" then
+			local ok, resp = pcall(function()
+				return request_({
+					Url = _G.__ZyrvxProxyUrl,
+					Method = "POST",
+					Headers = {
+						["Content-Type"] = "application/json",
+						["Authorization"] = "Bearer " .. tostring(_G.__ZyrvxClientToken or ""),
+					},
+					Body = sliced98:JSONEncode({
+						prompt = text,
+						model = model or "FASTER",
+						wordMode = flag19 == true,
+						secure = secure == true,
+					}),
+				})
+			end)
+			if ok and resp and resp.Body then
+				local decOk, data = pcall(function()
+					return sliced98:JSONDecode(resp.Body)
+				end)
+				if decOk and type(data) == "table" then
+					resolved = data.answer or data.response or data.result or data.text
+				elseif type(resp.Body) == "string" and #resp.Body > 0 and #resp.Body < 120 then
+					resolved = resp.Body:gsub("^%s+", ""):gsub("%s+$", "")
+				end
+			end
+		end
+
+		if not resolved or tostring(resolved) == "" then
+			resolved = fallbackAnswer(text)
+		end
+
+		resolved = tostring(resolved)
+		answerBox.Text = resolved
+		answerHdrLbl.Text = "ANSWER"
+
+		if autoCopy then
+			pcall(function()
+				if setclipboard then
+					setclipboard(resolved)
+				elseif toclipboard then
+					toclipboard(resolved)
+				elseif syn and syn.write_clipboard then
+					syn.write_clipboard(resolved)
+				end
+			end)
+		end
+
+		pushSolveLog(text, resolved)
+		slicedfn53("ready: " .. resolved, "ok")
+
+		if (sliced90 or sliced91) and _G.__ZyrvxRedeemAnswer then
+			pcall(_G.__ZyrvxRedeemAnswer, resolved)
+		end
+	end)
+end
+
+do
+	local tcs = cloneref and cloneref(game:GetService("TextChatService")) or game:GetService("TextChatService")
+	if tcs and tcs.MessageReceived then
+		tcs.MessageReceived:Connect(function(m)
+			if m and m.Text then
+				_G.__ZyrvxSolveAndApply(m.Text, false)
+			end
+		end)
+	end
+
+	pcall(function()
+		local legacyChat = sliced86:FindFirstChild("DefaultChatSystemChatEvents")
+		local filteredMsg = legacyChat and legacyChat:FindFirstChild("OnMessageDoneFiltering")
+		if filteredMsg and filteredMsg:IsA("RemoteEvent") then
+			filteredMsg.OnClientEvent:Connect(function(msgObj)
+				if type(msgObj) == "table" and msgObj.Message then
+					_G.__ZyrvxSolveAndApply(msgObj.Message, false)
+				end
+			end)
+		end
+	end)
+end
+
+slicedfn53("ready - toggle LISTEN or AI", "ok")
