@@ -1,0 +1,471 @@
+-- Parte 1: Servicios, estilo tryhard B&W + RGB y utilidades
+
+local Players = cloneref and cloneref(game:GetService("Players")) or game:GetService("Players")
+local ReplicatedStorage = cloneref and cloneref(game:GetService("ReplicatedStorage")) or game:GetService("ReplicatedStorage")
+local UserInputService = cloneref and cloneref(game:GetService("UserInputService")) or game:GetService("UserInputService")
+local TweenService = cloneref and cloneref(game:GetService("TweenService")) or game:GetService("TweenService")
+local RunService = cloneref and cloneref(game:GetService("RunService")) or game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local Theme = {
+	bg = Color3.fromRGB(10, 10, 12),
+	panel = Color3.fromRGB(18, 18, 22),
+	panel2 = Color3.fromRGB(28, 28, 34),
+	txt = Color3.fromRGB(255, 255, 255),
+	sub = Color3.fromRGB(175, 175, 185),
+	input = Color3.fromRGB(14, 14, 18),
+}
+
+local rgbStrokes = {}
+local rgbTitleGradients = {}
+
+local function newInst(className, props, parent)
+	local inst = Instance.new(className)
+	for k, v in pairs(props or {}) do
+		inst[k] = v
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+local function addCorner(inst, radius)
+	return newInst("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, inst)
+end
+
+local function addTryhardStroke(inst, thickness, transparency, animatedRgb)
+	local stroke = newInst("UIStroke", {
+		Color = Color3.fromRGB(255, 255, 255),
+		Thickness = thickness or 1.4,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, inst)
+
+	if animatedRgb then
+		local grad = newInst("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 80)),
+				ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(0.40, Color3.fromRGB(0, 255, 200)),
+				ColorSequenceKeypoint.new(0.60, Color3.fromRGB(20, 20, 24)),
+				ColorSequenceKeypoint.new(0.80, Color3.fromRGB(160, 90, 255)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 80)),
+			}),
+		}, stroke)
+		table.insert(rgbStrokes, grad)
+	end
+
+	return stroke
+end
+
+local function applyTryhardNameStyle(label)
+	label.Font = Enum.Font.GothamBlack
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	newInst("UIStroke", {
+		Color = Color3.fromRGB(0, 0, 0),
+		Thickness = 1.6,
+		Transparency = 0,
+	}, label)
+
+	local grad = newInst("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 65, 130)),
+			ColorSequenceKeypoint.new(0.50, Color3.fromRGB(25, 25, 30)),
+			ColorSequenceKeypoint.new(0.75, Color3.fromRGB(70, 245, 255)),
+			ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 255, 255)),
+		}),
+	}, label)
+	table.insert(rgbTitleGradients, grad)
+end
+
+RunService.RenderStepped:Connect(function()
+	local shift = (os.clock() * 65) % 360
+	for _, g in ipairs(rgbTitleGradients) do
+		if g.Parent then
+			g.Offset = Vector2.new(math.sin(os.clock() * 2.2) * 0.35, 0)
+			g.Rotation = (shift * 0.25) % 360
+		end
+	end
+	for _, g in ipairs(rgbStrokes) do
+		if g.Parent then
+			g.Rotation = shift
+		end
+	end
+end)
+
+local function safeRequire(mod)
+	if not mod then return nil end
+	local ok, res = pcall(require, mod)
+	return ok and res or nil
+end
+
+local function writeClip(txt)
+	local fn = setclipboard or toclipboard or (syn and syn.write_clipboard)
+	if not fn then return false end
+	return pcall(fn, tostring(txt))
+end
+
+local function makeDraggable(dragHandle, target)
+	local dragging = false
+	local dragStart, startPos
+
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			target.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+-- Parte 2: Resolver local y GUI tryhard B&W + RGB
+
+local function solveLocalRiddle(promptText)
+	local q = tostring(promptText or ""):lower()
+	local datas = ReplicatedStorage:FindFirstChild("Datas")
+	local animals = safeRequire(datas and datas:FindFirstChild("Animals"))
+
+	if type(animals) == "table" then
+		local bestName, bestGen = nil, -1
+		for k, v in pairs(animals) do
+			if type(v) == "table" then
+				local disp = tostring(v.DisplayName or k)
+				local gen = tonumber(v.Generation) or 0
+				if q:find(disp:lower(), 1, true) then
+					if q:find("income") or q:find("per sec") or q:find("make") or q:find("earn") or q:find("mps") then
+						return tostring(gen)
+					elseif q:find("rarity") then
+						return tostring(v.Rarity or "Unknown"):upper()
+					end
+				end
+				if gen > bestGen then
+					bestGen = gen
+					bestName = disp
+				end
+			end
+		end
+		if (q:find("best") or q:find("highest") or q:find("strongest")) and bestName then
+			return bestName
+		end
+	end
+
+	local n1, op, n2 = q:match("(%d+)%s*([%+%-%*/x])%s*(%d+)")
+	if n1 and n2 then
+		local a, b = tonumber(n1), tonumber(n2)
+		if op == "+" then return tostring(a + b) end
+		if op == "-" then return tostring(a - b) end
+		if op == "*" or op == "x" then return tostring(a * b) end
+		if op == "/" and b ~= 0 then return tostring(a / b) end
+	end
+
+	return "TRYHARD"
+end
+
+if getgenv and getgenv().StopRiddler then
+	pcall(getgenv().StopRiddler)
+end
+
+local guiParent = (gethui and gethui()) or PlayerGui
+if guiParent:FindFirstChild("Riddler") then
+	guiParent.Riddler:Destroy()
+end
+
+local screenGui = newInst("ScreenGui", {
+	Name = "Riddler",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	DisplayOrder = 251,
+}, guiParent)
+
+local function createWindow(name, w, h, titleText)
+	local win = newInst("Frame", {
+		Name = name,
+		Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = Theme.bg,
+		BorderSizePixel = 0,
+		Active = true,
+		ClipsDescendants = true,
+	}, screenGui)
+	addCorner(win, 14)
+	addTryhardStroke(win, 1.8, 0, true)
+
+	if isMobile then
+		newInst("UIScale", { Scale = 0.72 }, win)
+	end
+
+	local header = newInst("Frame", {
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundColor3 = Theme.panel,
+		BorderSizePixel = 0,
+	}, win)
+	addCorner(header, 14)
+	newInst("Frame", {
+		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.new(0, 0, 1, -14),
+		BackgroundColor3 = Theme.panel,
+		BorderSizePixel = 0,
+	}, header)
+	addTryhardStroke(header, 1.2, 0.25, false)
+
+	local badge = newInst("Frame", {
+		Size = UDim2.fromOffset(22, 22),
+		Position = UDim2.new(0, 12, 0.5, -11),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+	}, header)
+	addCorner(badge, 6)
+	addTryhardStroke(badge, 1.5, 0, true)
+
+	local title = newInst("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = titleText,
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -140, 1, 0),
+		Position = UDim2.fromOffset(42, 0),
+	}, header)
+	applyTryhardNameStyle(title)
+
+	makeDraggable(header, win)
+	return win, header, title
+end
+
+local function createBtn(text, parent)
+	local btn = newInst("TextButton", {
+		BackgroundColor3 = Theme.panel2,
+		Text = text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextColor3 = Theme.txt,
+		AutoButtonColor = false,
+		BorderSizePixel = 0,
+	}, parent)
+	addCorner(btn, 8)
+	local stroke = addTryhardStroke(btn, 1.2, 0.25, false)
+
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundColor3 = Color3.fromRGB(45, 45, 55) }):Play()
+		TweenService:Create(stroke, TweenInfo.new(0.12), { Transparency = 0 }):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundColor3 = Theme.panel2 }):Play()
+		TweenService:Create(stroke, TweenInfo.new(0.12), { Transparency = 0.25 }):Play()
+	end)
+	return btn
+end
+-- Parte 3: Controles internos, eventos y StopRiddler
+
+local mainWin, mainHeader = createWindow("Main", 316, 430, "RIDDLER // BW-RGB")
+mainWin.Position = UDim2.new(1, -340, 0.5, -215)
+
+local solveBtn = createBtn("SOLVE", mainHeader)
+solveBtn.Size = UDim2.fromOffset(56, 24)
+solveBtn.Position = UDim2.new(1, -92, 0.5, -12)
+
+local minBtn = createBtn("-", mainHeader)
+minBtn.Size = UDim2.fromOffset(24, 24)
+minBtn.Position = UDim2.new(1, -32, 0.5, -12)
+
+local isMinimized = false
+minBtn.MouseButton1Click:Connect(function()
+	isMinimized = not isMinimized
+	minBtn.Text = isMinimized and "+" or "-"
+	TweenService:Create(mainWin, TweenInfo.new(0.18), { Size = UDim2.fromOffset(316, isMinimized and 44 or 430) }):Play()
+end)
+
+local body = newInst("Frame", {
+	Size = UDim2.new(1, -20, 1, -56),
+	Position = UDim2.fromOffset(10, 50),
+	BackgroundTransparency = 1,
+}, mainWin)
+newInst("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+
+local statusBox = newInst("Frame", {
+	Size = UDim2.new(1, 0, 0, 32),
+	BackgroundColor3 = Theme.panel,
+	BorderSizePixel = 0,
+	LayoutOrder = 1,
+}, body)
+addCorner(statusBox, 8)
+addTryhardStroke(statusBox, 1.2, 0.2, false)
+
+local statusLbl = newInst("TextLabel", {
+	BackgroundTransparency = 1,
+	Text = "READY (LOCAL MODE - NO WEBHOOK/LOADSTRING)",
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextColor3 = Theme.txt,
+	Size = UDim2.new(1, -16, 1, 0),
+	Position = UDim2.fromOffset(8, 0),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+}, statusBox)
+
+local qFrame = newInst("Frame", {
+	Size = UDim2.new(1, 0, 0, 120),
+	BackgroundColor3 = Theme.panel,
+	BorderSizePixel = 0,
+	LayoutOrder = 2,
+}, body)
+addCorner(qFrame, 10)
+addTryhardStroke(qFrame, 1.3, 0.15, true)
+
+newInst("TextLabel", {
+	BackgroundTransparency = 1,
+	Text = "QUESTION / RIDDLE",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 10,
+	TextColor3 = Theme.sub,
+	Size = UDim2.new(1, -16, 0, 16),
+	Position = UDim2.fromOffset(10, 6),
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, qFrame)
+
+local questionInput = newInst("TextBox", {
+	Size = UDim2.new(1, -20, 1, -30),
+	Position = UDim2.fromOffset(10, 24),
+	BackgroundColor3 = Theme.input,
+	Text = "",
+	PlaceholderText = "Escribe una pregunta o acertijo aquí...",
+	PlaceholderColor3 = Theme.sub,
+	Font = Enum.Font.GothamMedium,
+	TextSize = 12,
+	TextColor3 = Theme.txt,
+	MultiLine = true,
+	TextWrapped = true,
+	ClearTextOnFocus = false,
+	BorderSizePixel = 0,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+}, qFrame)
+addCorner(questionInput, 8)
+addTryhardStroke(questionInput, 1.1, 0.35, false)
+newInst("UIPadding", {
+	PaddingTop = UDim.new(0, 6),
+	PaddingBottom = UDim.new(0, 6),
+	PaddingLeft = UDim.new(0, 8),
+	PaddingRight = UDim.new(0, 8),
+}, questionInput)
+
+local aFrame = newInst("Frame", {
+	Size = UDim2.new(1, 0, 0, 86),
+	BackgroundColor3 = Theme.panel,
+	BorderSizePixel = 0,
+	LayoutOrder = 3,
+}, body)
+addCorner(aFrame, 10)
+addTryhardStroke(aFrame, 1.3, 0.15, true)
+
+newInst("TextLabel", {
+	BackgroundTransparency = 1,
+	Text = "ANSWER",
+	Font = Enum.Font.GothamBlack,
+	TextSize = 10,
+	TextColor3 = Theme.sub,
+	Size = UDim2.new(1, -16, 0, 16),
+	Position = UDim2.fromOffset(10, 6),
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, aFrame)
+
+local answerBox = newInst("TextBox", {
+	Size = UDim2.new(1, -20, 0, 54),
+	Position = UDim2.fromOffset(10, 24),
+	BackgroundColor3 = Theme.input,
+	Text = "",
+	PlaceholderText = "La respuesta aparecerá aquí...",
+	PlaceholderColor3 = Theme.sub,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 14,
+	TextColor3 = Theme.txt,
+	ClearTextOnFocus = false,
+	BorderSizePixel = 0,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, aFrame)
+addCorner(answerBox, 8)
+addTryhardStroke(answerBox, 1.2, 0.2, false)
+newInst("UIPadding", {
+	PaddingLeft = UDim.new(0, 8),
+	PaddingRight = UDim.new(0, 8),
+}, answerBox)
+
+local actions = newInst("Frame", {
+	Size = UDim2.new(1, 0, 0, 34),
+	BackgroundTransparency = 1,
+	LayoutOrder = 4,
+}, body)
+newInst("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, actions)
+
+local copyBtn = createBtn("COPY", actions)
+copyBtn.Size = UDim2.new(0.5, -4, 1, 0)
+copyBtn.LayoutOrder = 1
+
+local clearBtn = createBtn("CLEAR", actions)
+clearBtn.Size = UDim2.new(0.5, -4, 1, 0)
+clearBtn.LayoutOrder = 2
+
+local function runSolve()
+	local raw = questionInput.Text
+	if raw:gsub("%s+", "") == "" then
+		statusLbl.Text = "ESCRIBE UNA PREGUNTA PRIMERO"
+		return
+	end
+	statusLbl.Text = "RESOLVIENDO..."
+	local ans = solveLocalRiddle(raw)
+	answerBox.Text = ans
+	statusLbl.Text = "RESUELTO OK"
+end
+
+solveBtn.MouseButton1Click:Connect(runSolve)
+questionInput.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		runSolve()
+	end
+end)
+
+copyBtn.MouseButton1Click:Connect(function()
+	if answerBox.Text == "" then return end
+	local ok = writeClip(answerBox.Text)
+	copyBtn.Text = ok and "COPIED!" or "NO CLIP"
+	task.delay(0.8, function()
+		if copyBtn.Parent then
+			copyBtn.Text = "COPY"
+		end
+	end)
+end)
+
+clearBtn.MouseButton1Click:Connect(function()
+	questionInput.Text = ""
+	answerBox.Text = ""
+	statusLbl.Text = "LIMPIADO"
+end)
+
+getgenv().StopRiddler = function()
+	if screenGui and screenGui.Parent then
+		screenGui:Destroy()
+	end
+end
