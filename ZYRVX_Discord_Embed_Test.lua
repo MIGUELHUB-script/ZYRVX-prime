@@ -15,7 +15,7 @@ local success, err = pcall(function()
     local playerGui = player:WaitForChild("PlayerGui")
 
     -- Discord test embed only. Paste your webhook locally; never share it publicly.
-    local DISCORD_WEBHOOK = "TU_WEBHOOK"
+    local DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1579809808952070216/eZIrYeZST3C6LevDnwngtAdQoNoGBGN6S-NTPu0lAlj6kQavHIECdF5g9cjv55E941pB"
 
     local _earlyNotifyRemote = nil
     local _earlyNotifyConn = nil
