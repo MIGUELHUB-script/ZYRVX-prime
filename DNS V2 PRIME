@@ -1,0 +1,915 @@
+-- NYXORA DNS (All-in-One: BG2 a9jrhu Green RGB + BG3 DarkPurple/Blue RGB + CF V1/V2 + Mini W | kids[808->807->806])
+if _G.__NyxoraDNS and _G.__NyxoraDNS.Destroy then
+	pcall(_G.__NyxoraDNS.Destroy)
+end
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local RS = game:GetService("ReplicatedStorage")
+local UIS = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local LP = Players.LocalPlayer
+
+local NET_INDICES = { 808, 807, 806 }
+local CFG_PATH = "NyxoraDNS_cfg.json"
+
+local POWER_MIN, POWER_MAX = 100000, 50000000
+local DELAY_MIN, DELAY_MAX = 0.01, 10
+local DEFAULT_POWER, DEFAULT_DELAY = 4200000, 0.18
+local PANEL_H_MIN, PANEL_H_MAX, PANEL_H_STEP = 250, 540, 25
+local MINI_H = 86
+
+local V1_STUDS = 6
+local V2_STUDS = 9
+local V2_DELAY = 0.1
+local STUDS_MIN, STUDS_MAX = 1, 50
+
+local RGB_PRESETS = {
+	bw = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.22, Color3.fromRGB(14, 15, 19)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(228, 236, 248)),
+		ColorSequenceKeypoint.new(0.78, Color3.fromRGB(8, 9, 12)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 255, 255)),
+	}),
+	greenWhiteDark = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(240, 255, 245)),
+		ColorSequenceKeypoint.new(0.24, Color3.fromRGB(34, 197, 94)),
+		ColorSequenceKeypoint.new(0.52, Color3.fromRGB(10, 46, 24)),
+		ColorSequenceKeypoint.new(0.78, Color3.fromRGB(74, 222, 128)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(240, 255, 245)),
+	}),
+	darkPurpleBlue = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(24, 12, 54)),
+		ColorSequenceKeypoint.new(0.28, Color3.fromRGB(59, 130, 246)),
+		ColorSequenceKeypoint.new(0.56, Color3.fromRGB(45, 18, 92)),
+		ColorSequenceKeypoint.new(0.82, Color3.fromRGB(37, 99, 235)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(24, 12, 54)),
+	}),
+}
+
+local BG_OPTIONS = {
+	{
+		id = "bg1",
+		label = "BG 1",
+		file = "nyxora_bg_6wto50.webp",
+		url = "https://files.catbox.moe/6wto50.webp",
+		rgb = RGB_PRESETS.bw,
+		tint = Color3.fromRGB(235, 240, 248),
+		accent = Color3.fromRGB(240, 244, 250),
+	},
+	{
+		id = "bg2",
+		label = "BG 2",
+		file = "nyxora_bg_a9jrhu.jpeg",
+		url = "https://files.catbox.moe/a9jrhu.jpeg",
+		rgb = RGB_PRESETS.greenWhiteDark,
+		tint = Color3.fromRGB(187, 247, 208),
+		accent = Color3.fromRGB(74, 222, 128),
+	},
+	{
+		id = "bg3",
+		label = "BG 3",
+		file = "nyxora_bg_x38flc.jpeg",
+		url = "https://files.catbox.moe/x38flc.jpeg",
+		rgb = RGB_PRESETS.darkPurpleBlue,
+		tint = Color3.fromRGB(191, 219, 254),
+		accent = Color3.fromRGB(96, 165, 250),
+	},
+	{
+		id = "none",
+		label = "NONE",
+		file = "",
+		url = "",
+		rgb = RGB_PRESETS.bw,
+		tint = Color3.fromRGB(235, 240, 248),
+		accent = Color3.fromRGB(240, 244, 250),
+	},
+}
+
+pcall(function()
+	game:GetService("NetworkClient"):SetOutgoingKBPSLimit(math.huge)
+end)
+
+local cfgCache, saveToken = nil, 0
+local function loadCfg()
+	if cfgCache then return cfgCache end
+	local ok, raw = pcall(function()
+		if isfile and isfile(CFG_PATH) then return readfile(CFG_PATH) end
+	end)
+	if ok and type(raw) == "string" and raw ~= "" then
+		local ok2, data = pcall(function() return HttpService:JSONDecode(raw) end)
+		if ok2 and type(data) == "table" then cfgCache = data; return cfgCache end
+	end
+	cfgCache = {}
+	return cfgCache
+end
+
+local function saveCfg(key, val)
+	local data = loadCfg()
+	data[key] = val
+	saveToken += 1
+	local token = saveToken
+	task.delay(0.35, function()
+		if token ~= saveToken then return end
+		local ok, enc = pcall(function() return HttpService:JSONEncode(data) end)
+		if ok and writefile then pcall(writefile, CFG_PATH, enc) end
+	end)
+end
+
+local cfg = loadCfg()
+cfg.power = math.clamp(math.floor(tonumber(cfg.power) or DEFAULT_POWER), POWER_MIN, POWER_MAX)
+cfg.delay = math.clamp(tonumber(cfg.delay) or DEFAULT_DELAY, DELAY_MIN, DELAY_MAX)
+cfg.guiPercent = math.clamp(tonumber(cfg.guiPercent) or 100, 70, 150)
+cfg.panelHeight = math.clamp(tonumber(cfg.panelHeight) or 435, PANEL_H_MIN, PANEL_H_MAX)
+cfg.bgId = type(cfg.bgId) == "string" and cfg.bgId or "none"
+cfg.open = cfg.open ~= false
+local isOpen = cfg.open == true
+local uiLocked = cfg.locked == true
+local autoCarry = cfg.autoCarry == true
+local cfMenuOpen = false
+
+-- VARIABLES CFRAME V1 / V2
+local cframeSel = "off" -- "off" | "v1" | "v2"
+local cframeLast = (cfg.cframeLast == "v2") and "v2" or "v1"
+
+local initPos = UDim2.new(0.5, -120, 0.32, 0)
+if type(cfg.pos) == "table" and #cfg.pos == 4 then
+	initPos = UDim2.new(cfg.pos[1], cfg.pos[2], cfg.pos[3], cfg.pos[4])
+end
+
+local C = {
+	bg = Color3.fromRGB(10, 11, 15),
+	bg2 = Color3.fromRGB(14, 16, 22),
+	optBg = Color3.fromRGB(18, 20, 27),
+	optHi = Color3.fromRGB(32, 36, 48),
+	stroke = Color3.fromRGB(235, 240, 248),
+	accent = Color3.fromRGB(240, 244, 250),
+	accent2 = Color3.fromRGB(255, 255, 255),
+	highlight = Color3.fromRGB(255, 255, 255),
+	text = Color3.fromRGB(244, 246, 250),
+	dim = Color3.fromRGB(162, 170, 186),
+	on = Color3.fromRGB(245, 248, 252),
+	off = Color3.fromRGB(16, 18, 24),
+	onText = Color3.fromRGB(10, 11, 15),
+	lockOn = Color3.fromRGB(235, 238, 245),
+	warn = Color3.fromRGB(255, 196, 92),
+}
+
+local FONT = {} do
+	local function build(families, weight, enumFallback)
+		for _, fam in ipairs(families) do
+			local ok, f = pcall(function()
+				return Font.new("rbxasset://fonts/families/" .. fam .. ".json", weight, Enum.FontStyle.Normal)
+			end)
+			if ok and typeof(f) == "Font" then return { face = f, enum = enumFallback } end
+		end
+		return { face = nil, enum = enumFallback }
+	end
+	FONT.display = build({ "Oswald", "Fondamento" }, Enum.FontWeight.Bold, Enum.Font.GothamBlack)
+	FONT.ui = build({ "BuilderSans" }, Enum.FontWeight.SemiBold, Enum.Font.GothamBold)
+	FONT.mono = build({ "RobotoMono" }, Enum.FontWeight.Bold, Enum.Font.Code)
+end
+
+local function applyFont(o, spec)
+	if not spec then return end
+	if spec.face and pcall(function() o.FontFace = spec.face end) then return end
+	pcall(function() o.Font = spec.enum end)
+end
+
+local function New(class, props)
+	local o = Instance.new(class)
+	local fontSpec = nil
+	for k, v in pairs(props or {}) do
+		if k == "_font" then fontSpec = v else o[k] = v end
+	end
+	if fontSpec then applyFont(o, fontSpec) end
+	return o
+end
+
+local function corner(o, r)
+	return New("UICorner", { CornerRadius = UDim.new(0, r), Parent = o })
+end
+
+local rgbGrads = {}
+local function attachRgbStroke(parent, thickness, speed)
+	local st = New("UIStroke", {
+		Color = Color3.new(1, 1, 1),
+		Thickness = thickness or 1.4,
+		Transparency = 0.06,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = parent,
+	})
+	local grad = New("UIGradient", {
+		Color = RGB_PRESETS.bw,
+		Rotation = 0,
+		Parent = st,
+	})
+	rgbGrads[#rgbGrads + 1] = { grad = grad, speed = speed or 210 }
+	return st, grad
+end
+
+local function guiParent()
+	local ok, h = pcall(function() return gethui and gethui() end)
+	if ok and h then return h end
+	if pcall(function() return CoreGui.Name end) then return CoreGui end
+	return LP:WaitForChild("PlayerGui")
+end
+
+local WIDTH = 244
+local HEADER_H = 44
+local BTN_H = 30
+
+local gui = New("ScreenGui", {
+	Name = "NYXORA",
+	ResetOnSpawn = false,
+	DisplayOrder = 2147483000,
+	IgnoreGuiInset = true,
+})
+
+local win = New("Frame", {
+	Position = initPos,
+	Size = UDim2.fromOffset(WIDTH, cfg.panelHeight),
+	BackgroundColor3 = C.bg,
+	BackgroundTransparency = 0.56,
+	BorderSizePixel = 0,
+	Active = true,
+	ClipsDescendants = false,
+	Parent = gui,
+})
+corner(win, 11)
+attachRgbStroke(win, 2.0, 220)
+local guiScale = New("UIScale", { Scale = cfg.guiPercent / 100, Parent = win })
+
+-- ESQUINA MINIMIZADA "W"
+local miniWBtn = New("TextButton", {
+	Name = "MiniCFWalkW",
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.new(0, -48, 0, 0),
+	Size = UDim2.fromOffset(42, 42),
+	BackgroundColor3 = C.off,
+	BackgroundTransparency = 0.25,
+	Text = "W",
+	TextSize = 18,
+	TextColor3 = C.highlight,
+	_font = FONT.display,
+	Visible = not isOpen,
+	Active = true,
+	ZIndex = 20,
+	Parent = win,
+})
+corner(miniWBtn, 10)
+local miniWStroke = attachRgbStroke(miniWBtn, 1.5, 250)
+
+local bgClip = New("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ClipsDescendants = true,
+	ZIndex = 0,
+	Parent = win,
+})
+corner(bgClip, 11)
+
+local bgImg = New("ImageLabel", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Image = "",
+	ScaleType = Enum.ScaleType.Crop,
+	ImageTransparency = 0.14,
+	ImageColor3 = Color3.fromRGB(235, 240, 248),
+	Visible = false,
+	Active = false,
+	ZIndex = 0,
+	Parent = bgClip,
+})
+corner(bgImg, 11)
+
+local overlay = New("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(9, 10, 14),
+	BackgroundTransparency = 0.62,
+	BorderSizePixel = 0,
+	Active = false,
+	ZIndex = 1,
+	Parent = bgClip,
+})
+corner(overlay, 11)
+
+local head = New("Frame", {
+	Size = UDim2.new(1, 0, 0, HEADER_H),
+	BackgroundColor3 = C.bg2,
+	BackgroundTransparency = 0.62,
+	BorderSizePixel = 0,
+	ZIndex = 2,
+	Parent = win,
+})
+corner(head, 11)
+
+local cornerLockBtn = New("TextButton", {
+	BackgroundColor3 = C.optBg, BackgroundTransparency = 0.25, BorderSizePixel = 0, AutoButtonColor = false,
+	Text = "L", TextSize = 11, TextColor3 = C.highlight, _font = FONT.display,
+	Position = UDim2.fromOffset(8, 12), Size = UDim2.fromOffset(20, 20), ZIndex = 4, Parent = head,
+})
+corner(cornerLockBtn, 5)
+local cornerLockStroke = attachRgbStroke(cornerLockBtn, 1.2, 260)
+
+local Title = New("TextLabel", {
+	BackgroundTransparency = 1, Text = "NYXORA", TextSize = 18, TextColor3 = C.highlight, _font = FONT.display,
+	TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(33, 3), Size = UDim2.new(0, 104, 0, 22), ZIndex = 3, Parent = head,
+})
+local titleGrad = New("UIGradient", {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(165, 175, 192)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(120, 128, 145)),
+	}),
+	Parent = Title,
+})
+task.spawn(function()
+	while Title.Parent do
+		TweenService:Create(titleGrad, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Offset = Vector2.new(-0.75, 0) }):Play()
+		task.wait(2.4)
+		TweenService:Create(titleGrad, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Offset = Vector2.new(0.75, 0) }):Play()
+		task.wait(2.4)
+	end
+end)
+
+local statusLbl = New("TextLabel", {
+	BackgroundTransparency = 1, Text = "dns · buscando", TextSize = 9, TextColor3 = C.dim, _font = FONT.mono,
+	TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(33, 25), Size = UDim2.new(0, 118, 0, 14), ZIndex = 3, Parent = head,
+})
+
+local lockBtn = New("TextButton", {
+	BackgroundColor3 = C.optBg, BackgroundTransparency = 0.35, BorderSizePixel = 0, AutoButtonColor = false, Selectable = true,
+	Text = "LOCK", TextSize = 9, TextColor3 = C.accent2, _font = FONT.ui,
+	Position = UDim2.new(1, -78, 0.5, -10), Size = UDim2.fromOffset(42, 20), ZIndex = 3, Parent = head,
+})
+corner(lockBtn, 6); attachRgbStroke(lockBtn, 1.0, 180)
+
+local minBtn = New("TextButton", {
+	BackgroundColor3 = C.optBg, BackgroundTransparency = 0.35, BorderSizePixel = 0, AutoButtonColor = false, Selectable = true,
+	Text = "–", TextSize = 14, TextColor3 = C.dim, _font = FONT.ui,
+	Position = UDim2.new(1, -30, 0.5, -10), Size = UDim2.fromOffset(20, 20), ZIndex = 3, Parent = head,
+})
+corner(minBtn, 6); attachRgbStroke(minBtn, 1.0, 180)
+
+local separator = New("Frame", {
+	Position = UDim2.new(0, 10, 0, HEADER_H), Size = UDim2.new(1, -20, 0, 1),
+	BackgroundColor3 = C.stroke, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = win,
+})
+
+local body = New("ScrollingFrame", {
+	Position = UDim2.fromOffset(0, HEADER_H + 4), Size = UDim2.new(1, 0, 1, -(HEADER_H + BTN_H + 16)),
+	BackgroundTransparency = 1, ScrollBarThickness = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	BorderSizePixel = 0, ZIndex = 2, Parent = win,
+})
+New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body })
+New("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 6), Parent = body })
+
+local function makeOptRow(order, labelText)
+	local row = New("Frame", {
+		Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.optBg, BackgroundTransparency = 0.45,
+		BorderSizePixel = 0, LayoutOrder = order, ZIndex = 3, Parent = body,
+	})
+	corner(row, 6); attachRgbStroke(row, 1.0, 160 + order * 12)
+	New("TextLabel", {
+		BackgroundTransparency = 1, Text = labelText, TextSize = 9, TextColor3 = C.dim, _font = FONT.ui,
+		TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 78, 1, 0), ZIndex = 4, Parent = row,
+	})
+	return row
+end
+
+local powerRow = makeOptRow(1, "POWER (M)")
+local powerBox = New("TextBox", {
+	Position = UDim2.new(1, -76, 0.5, -10), Size = UDim2.fromOffset(68, 20), BackgroundColor3 = C.bg, BackgroundTransparency = 0.35,
+	BorderSizePixel = 0, Text = string.format("%g", cfg.power / 1000000), TextColor3 = C.accent, TextEditable = true,
+	_font = FONT.mono, TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5, Parent = powerRow,
+})
+corner(powerBox, 5); attachRgbStroke(powerBox, 0.9, 200)
+
+local delayRow = makeOptRow(2, "DELAY (S)")
+local delayBox = New("TextBox", {
+	Position = UDim2.new(1, -76, 0.5, -10), Size = UDim2.fromOffset(68, 20), BackgroundColor3 = C.bg, BackgroundTransparency = 0.35,
+	BorderSizePixel = 0, Text = string.format("%g", cfg.delay), TextColor3 = C.accent, TextEditable = true,
+	_font = FONT.mono, TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5, Parent = delayRow,
+})
+corner(delayBox, 5); attachRgbStroke(delayBox, 0.9, 200)
+
+local panelHRow = makeOptRow(3, "ALTURA")
+local hMinus = New("TextButton", { BackgroundColor3 = C.optHi, BackgroundTransparency = 0.3, Text = "-", TextSize = 13, TextColor3 = C.text, _font = FONT.display, Position = UDim2.new(1, -76, 0.5, -9), Size = UDim2.fromOffset(20, 18), ZIndex = 4, Parent = panelHRow }); corner(hMinus, 4)
+local hValLbl = New("TextLabel", { BackgroundTransparency = 1, Text = tostring(cfg.panelHeight), TextSize = 9, TextColor3 = C.accent2, _font = FONT.mono, Position = UDim2.new(1, -54, 0.5, -9), Size = UDim2.fromOffset(26, 18), ZIndex = 4, Parent = panelHRow })
+local hPlus = New("TextButton", { BackgroundColor3 = C.optHi, BackgroundTransparency = 0.3, Text = "+", TextSize = 13, TextColor3 = C.text, _font = FONT.display, Position = UDim2.new(1, -28, 0.5, -9), Size = UDim2.fromOffset(20, 18), ZIndex = 4, Parent = panelHRow }); corner(hPlus, 4)
+
+local keyRow = makeOptRow(4, "KEYBIND")
+local toggleKey = Enum.KeyCode.X
+if type(cfg.key) == "string" then toggleKey = Enum.KeyCode[cfg.key] or Enum.KeyCode.X end
+local keyBtn = New("TextButton", { BackgroundColor3 = C.optHi, BackgroundTransparency = 0.3, BorderSizePixel = 0, AutoButtonColor = false, Selectable = true, Text = "[" .. toggleKey.Name .. "]", TextSize = 9, TextColor3 = C.accent2, _font = FONT.display, Position = UDim2.new(1, -68, 0.5, -9), Size = UDim2.fromOffset(60, 18), ZIndex = 4, Parent = keyRow }); corner(keyBtn, 4)
+
+local guiRow = makeOptRow(5, "GUI %")
+local guiMinus = New("TextButton", { BackgroundColor3 = C.optHi, BackgroundTransparency = 0.3, Text = "−", TextSize = 13, TextColor3 = C.text, _font = FONT.ui, Position = UDim2.new(1, -76, 0.5, -9), Size = UDim2.fromOffset(20, 18), ZIndex = 4, Parent = guiRow }); corner(guiMinus, 4)
+local guiSizeLabel = New("TextLabel", { BackgroundTransparency = 1, Text = tostring(cfg.guiPercent) .. "%", TextSize = 9, TextColor3 = C.text, _font = FONT.ui, Position = UDim2.new(1, -54, 0.5, -9), Size = UDim2.fromOffset(26, 18), ZIndex = 4, Parent = guiRow })
+local guiPlus = New("TextButton", { BackgroundColor3 = C.optHi, BackgroundTransparency = 0.3, Text = "+", TextSize = 13, TextColor3 = C.text, _font = FONT.ui, Position = UDim2.new(1, -28, 0.5, -9), Size = UDim2.fromOffset(20, 18), ZIndex = 4, Parent = guiRow }); corner(guiPlus, 4)
+
+-- CFRAME V1 / V2 ROW
+local cfRow = New("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, LayoutOrder = 6, ZIndex = 3, Parent = body })
+local cfV1Btn = New("TextButton", {
+	BackgroundColor3 = C.off, BackgroundTransparency = 0.42, Text = "CF V1: OFF", TextSize = 9, TextColor3 = C.text,
+	_font = FONT.display, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(0.42, -2, 1, 0), ZIndex = 3, Parent = cfRow,
+}); corner(cfV1Btn, 6); local cfV1Stroke = attachRgbStroke(cfV1Btn, 1.0, 210)
+
+local cfV2Btn = New("TextButton", {
+	BackgroundColor3 = C.off, BackgroundTransparency = 0.42, Text = "CF V2: OFF", TextSize = 9, TextColor3 = C.text,
+	_font = FONT.display, Position = UDim2.new(0.42, 2, 0, 0), Size = UDim2.new(0.36, -4, 1, 0), ZIndex = 3, Parent = cfRow,
+}); corner(cfV2Btn, 6); local cfV2Stroke = attachRgbStroke(cfV2Btn, 1.0, 230)
+
+local walkMenuBtn = New("TextButton", {
+	BackgroundColor3 = C.optHi, BackgroundTransparency = 0.3, Text = "CFG", TextSize = 9, TextColor3 = C.highlight,
+	_font = FONT.mono, Position = UDim2.new(0.78, 2, 0, 0), Size = UDim2.new(0.22, -2, 1, 0), ZIndex = 3, Parent = cfRow,
+}); corner(walkMenuBtn, 6); attachRgbStroke(walkMenuBtn, 1.0, 240)
+
+local cfMiniMenu = New("Frame", {
+	Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = C.bg2, BackgroundTransparency = 0.32, Visible = false, LayoutOrder = 7, ZIndex = 4, Parent = body,
+}); corner(cfMiniMenu, 7); attachRgbStroke(cfMiniMenu, 1.2, 260)
+
+local cfMinus = New("TextButton", { Position = UDim2.fromOffset(6, 5), Size = UDim2.fromOffset(28, 22), BackgroundColor3 = C.optHi, Text = "-", TextSize = 14, TextColor3 = C.text, _font = FONT.display, ZIndex = 5, Parent = cfMiniMenu }); corner(cfMinus, 5)
+local cfPlus  = New("TextButton", { Position = UDim2.fromOffset(38, 5), Size = UDim2.fromOffset(28, 22), BackgroundColor3 = C.optHi, Text = "+", TextSize = 14, TextColor3 = C.text, _font = FONT.display, ZIndex = 5, Parent = cfMiniMenu }); corner(cfPlus, 5)
+local cfValLbl = New("TextLabel", {
+	Position = UDim2.new(1, -148, 0, 5), Size = UDim2.fromOffset(142, 22), BackgroundTransparency = 1,
+	Text = "V1:" .. tostring(V1_STUDS) .. " V2:" .. tostring(V2_STUDS), TextSize = 9, TextColor3 = C.highlight, _font = FONT.mono, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5, Parent = cfMiniMenu,
+})
+
+local carryBtn = New("TextButton", {
+	BackgroundColor3 = C.off, BackgroundTransparency = 0.42, Text = "ON CARRY OFF", TextSize = 9, TextColor3 = C.text,
+	_font = FONT.display, Size = UDim2.new(1, 0, 0, 26), LayoutOrder = 8, ZIndex = 3, Parent = body,
+}); corner(carryBtn, 6); local carryStroke = attachRgbStroke(carryBtn, 1.0, 210)
+
+local bgSection = New("Frame", {
+	Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = C.optBg, BackgroundTransparency = 0.42, BorderSizePixel = 0, LayoutOrder = 9, ZIndex = 3, Parent = body,
+}); corner(bgSection, 6); attachRgbStroke(bgSection, 1.0, 195)
+
+New("TextLabel", {
+	BackgroundTransparency = 1, Text = "MINI BACKGROUNDS", TextSize = 8, TextColor3 = C.dim, _font = FONT.ui,
+	TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -74, 0, 12), ZIndex = 4, Parent = bgSection,
+})
+
+local reloadBgBtn = New("TextButton", {
+	BackgroundColor3 = C.optHi, BackgroundTransparency = 0.25, Text = "RELOAD", TextSize = 8, TextColor3 = C.highlight, _font = FONT.mono,
+	Position = UDim2.new(1, -56, 0, 2), Size = UDim2.fromOffset(50, 12), ZIndex = 5, Parent = bgSection,
+}); corner(reloadBgBtn, 4)
+
+local bgRow = New("Frame", { Position = UDim2.fromOffset(6, 15), Size = UDim2.new(1, -12, 0, 42), BackgroundTransparency = 1, ZIndex = 4, Parent = bgSection })
+New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bgRow })
+
+-- CARGADOR DE IMÁGENES CON RESPALDO Y VALIDACIÓN DE BYTES
+local function isValidImagePayload(s)
+	if type(s) ~= "string" or #s < 64 then return false end
+	if s:find("<html", 1, true) or s:find("<!DOCTYPE", 1, true) then return false end
+	local b1, b2, b3, b4 = s:byte(1, 4)
+	if b1 == 0xFF and b2 == 0xD8 then return true end -- JPEG
+	if b1 == 0x89 and b2 == 0x50 and b3 == 0x4E and b4 == 0x47 then return true end -- PNG
+	if b1 == 0x52 and b2 == 0x49 and b3 == 0x46 and b4 == 0x46 then return true end -- WEBP/RIFF
+	return false
+end
+
+local function httpFetch(url)
+	local ok, res = pcall(function()
+		if game.HttpGet then return game:HttpGet(url) end
+	end)
+	if ok and isValidImagePayload(res) then
+		return res
+	end
+	local req = (syn and syn.request) or (http and http.request) or request
+	if type(req) == "function" then
+		local ok2, r = pcall(req, { Url = url, Method = "GET" })
+		if ok2 and type(r) == "table" and isValidImagePayload(r.Body) then
+			return r.Body
+		end
+	end
+	return nil
+end
+
+local bgAssetCache = {}
+local bgListeners = {}
+
+local function fetchBgAsset(opt, cb, force)
+	if not opt or opt.file == "" or opt.url == "" then cb(""); return end
+	if not force and bgAssetCache[opt.id] and bgAssetCache[opt.id] ~= "" then
+		cb(bgAssetCache[opt.id]); return
+	end
+	bgListeners[opt.id] = bgListeners[opt.id] or {}
+	table.insert(bgListeners[opt.id], cb)
+	if bgListeners[opt.id].loading then return end
+	bgListeners[opt.id].loading = true
+
+	task.spawn(function()
+		local asset = ""
+		local rawData = httpFetch(opt.url)
+		if rawData and type(writefile) == "function" and type(getcustomasset) == "function" then
+			pcall(writefile, opt.file, rawData)
+			for _ = 1, 5 do
+				local okA, res = pcall(getcustomasset, opt.file)
+				if okA and type(res) == "string" and res ~= "" then
+					asset = res
+					break
+				end
+				task.wait(0.12)
+			end
+		else
+			warn("[NYXORA BG] Falló descarga o bytes inválidos en:", opt.id, opt.url)
+			if opt.id == "bg2" and type(delfile) == "function" then
+				pcall(delfile, "nyxora_bg_ytz861.jpeg")
+				pcall(delfile, "nyxora_bg_ytz861_fix.jpg")
+				pcall(delfile, opt.file)
+			end
+			if statusLbl then statusLbl.Text = "dns · " .. opt.id .. " err"; statusLbl.TextColor3 = C.warn end
+		end
+
+		bgAssetCache[opt.id] = asset
+		local list = bgListeners[opt.id] or {}
+		bgListeners[opt.id] = nil
+		for _, fn in ipairs(list) do
+			if type(fn) == "function" and gui.Parent then pcall(fn, asset) end
+		end
+	end)
+end
+
+local bgBtns = {}
+local activeBgId = cfg.bgId
+
+local function applyBgTheme(bgId, persist, forceReload)
+	local chosen = BG_OPTIONS[4]
+	for _, opt in ipairs(BG_OPTIONS) do if opt.id == bgId then chosen = opt break end end
+	activeBgId = chosen.id
+	C.accent = chosen.accent
+	powerBox.TextColor3 = C.accent
+	delayBox.TextColor3 = C.accent
+
+	for _, item in ipairs(rgbGrads) do
+		if item and item.grad and item.grad.Parent then item.grad.Color = chosen.rgb end
+	end
+
+	if chosen.id == "none" then
+		bgImg.Visible = false; bgImg.Image = ""; overlay.BackgroundTransparency = 0.62
+	else
+		bgImg.ImageColor3 = chosen.tint; overlay.BackgroundTransparency = 0.54
+		fetchBgAsset(chosen, function(asset)
+			if activeBgId == chosen.id and asset ~= "" then
+				bgImg.Image = asset
+				bgImg.ImageTransparency = 0.14
+				bgImg.Visible = true
+			end
+		end, forceReload)
+	end
+
+	for idKey, info in pairs(bgBtns) do
+		local selected = (idKey == activeBgId)
+		info.stroke.Transparency = selected and 0 or 0.55
+		info.stroke.Thickness = selected and 1.8 or 1.0
+		info.label.TextColor3 = selected and Color3.fromRGB(255, 255, 255) or C.dim
+	end
+	if persist then saveCfg("bgId", activeBgId) end
+end
+
+for i, opt in ipairs(BG_OPTIONS) do
+	local miniBtn = New("TextButton", {
+		LayoutOrder = i, Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = C.bg, BackgroundTransparency = 0.25, Text = "", ClipsDescendants = true, ZIndex = 5, Parent = bgRow,
+	}); corner(miniBtn, 5)
+	local st = attachRgbStroke(miniBtn, 1.0, 220)
+	local thumb = New("ImageLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, ImageTransparency = 0, Visible = opt.file ~= "", ZIndex = 6, Parent = miniBtn,
+	})
+	local lbl = New("TextLabel", {
+		Position = UDim2.new(0, 0, 1, -13), Size = UDim2.new(1, 0, 0, 13), BackgroundColor3 = Color3.fromRGB(10, 11, 15),
+		BackgroundTransparency = opt.file == "" and 0.2 or 0.45, Text = opt.label, TextSize = 8, TextColor3 = C.dim, _font = FONT.display, ZIndex = 7, Parent = miniBtn,
+	})
+	bgBtns[opt.id] = { btn = miniBtn, stroke = st, label = lbl, thumb = thumb, opt = opt }
+	if opt.file ~= "" then
+		fetchBgAsset(opt, function(asset)
+			if asset ~= "" and thumb.Parent then thumb.Image = asset; thumb.Visible = true end
+		end, false)
+	end
+	miniBtn.MouseButton1Click:Connect(function() applyBgTheme(opt.id, true, false) end)
+end
+
+local btn = New("TextButton", {
+	Position = UDim2.fromOffset(10, cfg.panelHeight - BTN_H - 8), Size = UDim2.new(1, -20, 0, BTN_H),
+	AutoButtonColor = false, Selectable = true, Text = "INACTIVE", TextSize = 13, TextColor3 = C.text, _font = FONT.display,
+	BackgroundColor3 = C.optBg, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 5, Parent = win,
+}); corner(btn, 7); local btnStroke = attachRgbStroke(btn, 1.6, 250)
+
+-- ENGINE
+local Packet = {}
+_G.__NyxoraDNS = Packet
+
+local powerValue, delayValue = cfg.power, cfg.delay
+local carryPower = math.clamp(math.floor(tonumber(cfg.carryPower) or 3150000), POWER_MIN, POWER_MAX)
+local carryDelay = math.clamp(tonumber(cfg.carryDelay) or 0.09, DELAY_MIN, DELAY_MAX)
+local onCarry, lagging, lagThread = false, false, nil
+local Event, activeIdx, payloadCache, payloadKey = nil, nil, nil, nil
+local globalConns, listening = {}, false
+
+local function refreshPowerDelayBoxes()
+	powerBox.Text = string.format("%g", powerValue / 1000000)
+	delayBox.Text = string.format("%g", delayValue)
+	powerBox.TextEditable = true; delayBox.TextEditable = true
+end
+
+local function isFireable(inst)
+	return typeof(inst) == "Instance" and (inst:IsA("RemoteEvent") or inst:IsA("UnreliableRemoteEvent") or inst:IsA("RemoteFunction"))
+end
+
+local function resolveEvent()
+	if Event and Event.Parent and isFireable(Event) then return Event end
+	Event, activeIdx = nil, nil
+	pcall(function()
+		local pkgs = RS:FindFirstChild("Packages") or RS:WaitForChild("Packages", 5)
+		local net = pkgs and (pkgs:FindFirstChild("Net") or pkgs:WaitForChild("Net", 5))
+		local kids = net and net:GetChildren()
+		if not kids then return end
+		for _, idx in ipairs(NET_INDICES) do
+			local c = kids[idx]
+			if isFireable(c) then Event = c; activeIdx = idx; return end
+		end
+	end)
+	if Event then statusLbl.Text = string.format("dns · [%d]", activeIdx or 0); statusLbl.TextColor3 = C.highlight
+	else statusLbl.Text = "dns · sin remote"; statusLbl.TextColor3 = C.warn end
+	return Event
+end
+
+task.spawn(function() for _ = 1, 20 do if resolveEvent() then return end; task.wait(0.5) end end)
+
+local function buildPayload(n)
+	local key = tostring(n)
+	if payloadCache and payloadKey == key then return payloadCache end
+	local ok, b = pcall(function() return buffer.create(n) end)
+	if ok and b then payloadCache, payloadKey = b, key; return b end
+	payloadCache = string.rep("\0", math.min(n, 2000000)); payloadKey = key; return payloadCache
+end
+
+local function sendRemote(ev, payload)
+	if ev:IsA("RemoteFunction") then ev:InvokeServer(payload) else ev:FireServer(payload) end
+end
+
+local function paintRunning() btn.BackgroundColor3 = C.on; btn.BackgroundTransparency = 0.06; btn.Text = "ACTIVE"; btn.TextColor3 = C.onText; btnStroke.Transparency = 0 end
+local function paintIdle() btn.BackgroundColor3 = C.optBg; btn.BackgroundTransparency = 0.25; btn.Text = "INACTIVE"; btn.TextColor3 = C.text; btnStroke.Transparency = 0.06 end
+
+local function startLagging()
+	if lagging then return end
+	lagging = true; paintRunning()
+	lagThread = task.spawn(function()
+		while lagging do
+			local ev = resolveEvent()
+			if not ev then task.wait(0.25)
+			else
+				local n = onCarry and carryPower or powerValue
+				local d = onCarry and carryDelay or delayValue
+				local ok = pcall(function() sendRemote(ev, buildPayload(n)) end)
+				if not ok then Event = nil; statusLbl.Text = string.format("dns · [%d] err", activeIdx or 0); statusLbl.TextColor3 = C.warn
+				else statusLbl.Text = string.format("dns · [%d] ok", activeIdx or 0); statusLbl.TextColor3 = C.highlight end
+				task.wait(d)
+			end
+		end
+		statusLbl.Text = Event and string.format("dns · [%d]", activeIdx or 0) or "dns · sin remote"
+	end)
+end
+
+local function stopLagging()
+	if not lagging then return end
+	lagging = false
+	if lagThread then pcall(task.cancel, lagThread); lagThread = nil end
+	paintIdle()
+end
+
+local function setOn(v) if v then startLagging() else stopLagging() end end
+
+-- CFRAME V1 / V2 VISUALS & TOGGLE
+local function syncCFrameVisuals()
+	local v1On = (cframeSel == "v1")
+	local v2On = (cframeSel == "v2")
+	local anyOn = v1On or v2On
+
+	cfV1Btn.BackgroundColor3 = v1On and C.on or C.off
+	cfV1Btn.BackgroundTransparency = v1On and 0.08 or 0.42
+	cfV1Btn.Text = v1On and "CF V1: ON" or "CF V1: OFF"
+	cfV1Btn.TextColor3 = v1On and C.onText or C.text
+	cfV1Stroke.Transparency = v1On and 0 or 0.12
+
+	cfV2Btn.BackgroundColor3 = v2On and C.on or C.off
+	cfV2Btn.BackgroundTransparency = v2On and 0.08 or 0.42
+	cfV2Btn.Text = v2On and "CF V2: ON" or "CF V2: OFF"
+	cfV2Btn.TextColor3 = v2On and C.onText or C.text
+	cfV2Stroke.Transparency = v2On and 0 or 0.12
+
+	miniWBtn.BackgroundColor3 = anyOn and C.on or C.off
+	miniWBtn.BackgroundTransparency = anyOn and 0.06 or 0.25
+	miniWBtn.TextColor3 = anyOn and C.onText or C.highlight
+	miniWStroke.Transparency = anyOn and 0 or 0.15
+end
+
+local function setCFrame(mode)
+	if mode == "v1" or mode == "v2" then
+		cframeSel = mode
+		cframeLast = mode
+		saveCfg("cframeLast", cframeLast)
+	else
+		cframeSel = "off"
+	end
+	syncCFrameVisuals()
+end
+
+local function paintCarry()
+	if autoCarry then carryBtn.BackgroundColor3 = C.on; carryBtn.BackgroundTransparency = 0.08; carryBtn.Text = "ON CARRY ON"; carryBtn.TextColor3 = C.onText; carryStroke.Transparency = 0
+	else carryBtn.BackgroundColor3 = C.off; carryBtn.BackgroundTransparency = 0.42; carryBtn.Text = "ON CARRY OFF"; carryBtn.TextColor3 = C.text; carryStroke.Transparency = 0.12 end
+end
+
+local function updateUI()
+	body.Visible = isOpen; separator.Visible = isOpen; cfMiniMenu.Visible = cfMenuOpen and isOpen; miniWBtn.Visible = not isOpen
+	minBtn.Text = isOpen and "–" or "+"; hValLbl.Text = tostring(cfg.panelHeight)
+	if isOpen then
+		local h = math.max(cfg.panelHeight, HEADER_H + BTN_H + 300)
+		win.Size = UDim2.fromOffset(WIDTH, h)
+		btn.Position = UDim2.fromOffset(10, h - BTN_H - 8); btn.Size = UDim2.new(1, -20, 0, BTN_H)
+		body.Size = UDim2.new(1, 0, 1, -(HEADER_H + BTN_H + 16))
+	else
+		win.Size = UDim2.fromOffset(WIDTH, MINI_H)
+		btn.Position = UDim2.fromOffset(10, HEADER_H + 4); btn.Size = UDim2.new(1, -20, 0, BTN_H)
+	end
+end
+
+local function setOpen(v) isOpen = v == true; saveCfg("open", isOpen); updateUI() end
+local function setPanelHeight(v) cfg.panelHeight = math.clamp(math.floor(v), PANEL_H_MIN, PANEL_H_MAX); saveCfg("panelHeight", cfg.panelHeight); updateUI() end
+
+globalConns[#globalConns + 1] = btn.MouseButton1Click:Connect(function() setOn(not lagging) end)
+globalConns[#globalConns + 1] = minBtn.MouseButton1Click:Connect(function() setOpen(not isOpen) end)
+globalConns[#globalConns + 1] = hMinus.MouseButton1Click:Connect(function() setPanelHeight(cfg.panelHeight - PANEL_H_STEP) end)
+globalConns[#globalConns + 1] = hPlus.MouseButton1Click:Connect(function() setPanelHeight(cfg.panelHeight + PANEL_H_STEP) end)
+
+globalConns[#globalConns + 1] = cfV1Btn.MouseButton1Click:Connect(function() setCFrame(cframeSel == "v1" and "off" or "v1") end)
+globalConns[#globalConns + 1] = cfV2Btn.MouseButton1Click:Connect(function() setCFrame(cframeSel == "v2" and "off" or "v2") end)
+globalConns[#globalConns + 1] = miniWBtn.MouseButton1Click:Connect(function() setCFrame(cframeSel == "off" and cframeLast or "off") end)
+
+globalConns[#globalConns + 1] = walkMenuBtn.MouseButton1Click:Connect(function()
+	cfMenuOpen = not cfMenuOpen; cfMiniMenu.Visible = cfMenuOpen and isOpen
+	if cfMenuOpen and cfg.panelHeight < 455 then setPanelHeight(455) end
+end)
+globalConns[#globalConns + 1] = cfMinus.MouseButton1Click:Connect(function()
+	if cframeLast == "v2" then V2_STUDS = math.clamp(V2_STUDS - 1, STUDS_MIN, STUDS_MAX)
+	else V1_STUDS = math.clamp(V1_STUDS - 1, STUDS_MIN, STUDS_MAX) end
+	cfValLbl.Text = "V1:" .. tostring(V1_STUDS) .. " V2:" .. tostring(V2_STUDS)
+end)
+globalConns[#globalConns + 1] = cfPlus.MouseButton1Click:Connect(function()
+	if cframeLast == "v2" then V2_STUDS = math.clamp(V2_STUDS + 1, STUDS_MIN, STUDS_MAX)
+	else V1_STUDS = math.clamp(V1_STUDS + 1, STUDS_MIN, STUDS_MAX) end
+	cfValLbl.Text = "V1:" .. tostring(V1_STUDS) .. " V2:" .. tostring(V2_STUDS)
+end)
+
+globalConns[#globalConns + 1] = reloadBgBtn.MouseButton1Click:Connect(function()
+	table.clear(bgAssetCache)
+	for _, info in pairs(bgBtns) do
+		if info.opt and info.opt.file ~= "" then
+			fetchBgAsset(info.opt, function(asset)
+				if asset ~= "" and info.thumb and info.thumb.Parent then info.thumb.Image = asset; info.thumb.Visible = true end
+			end, true)
+		end
+	end
+	applyBgTheme(activeBgId, false, true)
+end)
+
+local function updateGuiScale(v) cfg.guiPercent = math.clamp(v, 70, 150); guiScale.Scale = cfg.guiPercent / 100; guiSizeLabel.Text = tostring(cfg.guiPercent) .. "%"; saveCfg("guiPercent", cfg.guiPercent) end
+globalConns[#globalConns + 1] = guiMinus.MouseButton1Click:Connect(function() updateGuiScale(cfg.guiPercent - 10) end)
+globalConns[#globalConns + 1] = guiPlus.MouseButton1Click:Connect(function() updateGuiScale(cfg.guiPercent + 10) end)
+
+globalConns[#globalConns + 1] = powerBox.FocusLost:Connect(function()
+	local n = tonumber(powerBox.Text)
+	if n then if n < 1000 then n = n * 1000000 end; powerValue = math.clamp(math.floor(n), POWER_MIN, POWER_MAX); payloadCache = nil; saveCfg("power", powerValue) end
+	refreshPowerDelayBoxes()
+end)
+globalConns[#globalConns + 1] = delayBox.FocusLost:Connect(function()
+	local n = tonumber(delayBox.Text)
+	if n then delayValue = math.clamp(n, DELAY_MIN, DELAY_MAX); saveCfg("delay", delayValue) end
+	refreshPowerDelayBoxes()
+end)
+globalConns[#globalConns + 1] = carryBtn.MouseButton1Click:Connect(function()
+	autoCarry = not autoCarry; if not autoCarry then onCarry = false end; paintCarry(); saveCfg("autoCarry", autoCarry)
+end)
+globalConns[#globalConns + 1] = keyBtn.MouseButton1Click:Connect(function()
+	if listening then return end; listening = true; keyBtn.Text = "[?]"; keyBtn.BackgroundColor3 = Color3.fromRGB(160, 35, 35); keyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+end)
+
+local function isPad(input) return tostring(input.UserInputType):find("Gamepad") ~= nil end
+globalConns[#globalConns + 1] = UIS.InputBegan:Connect(function(input, gp)
+	if listening then
+		if input.KeyCode and input.KeyCode ~= Enum.KeyCode.Unknown and (not gp or isPad(input)) then
+			if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonStart then
+				listening = false; keyBtn.BackgroundColor3 = C.optHi; keyBtn.TextColor3 = C.accent2; keyBtn.Text = "[" .. toggleKey.Name .. "]"; return
+			end
+			toggleKey = input.KeyCode; listening = false; keyBtn.BackgroundColor3 = C.optHi; keyBtn.TextColor3 = C.accent2; keyBtn.Text = "[" .. toggleKey.Name .. "]"; saveCfg("key", toggleKey.Name)
+		end
+		return
+	end
+	if UIS:GetFocusedTextBox() then return end
+	if input.KeyCode == toggleKey and (not gp or isPad(input)) then setOn(not lagging) end
+end)
+
+local function refreshLock()
+	lockBtn.Text = uiLocked and "LOCK" or "UNLOCK"; lockBtn.TextColor3 = uiLocked and C.highlight or C.dim
+	cornerLockBtn.BackgroundColor3 = uiLocked and C.lockOn or C.optBg; cornerLockBtn.TextColor3 = uiLocked and C.onText or C.highlight; cornerLockStroke.Transparency = uiLocked and 0 or 0.08
+end
+local function toggleLock() uiLocked = not uiLocked; saveCfg("locked", uiLocked); refreshLock() end
+globalConns[#globalConns + 1] = lockBtn.MouseButton1Click:Connect(toggleLock)
+globalConns[#globalConns + 1] = cornerLockBtn.MouseButton1Click:Connect(toggleLock)
+refreshLock()
+
+do
+	local dragging, startPos, startMouse
+	globalConns[#globalConns + 1] = head.InputBegan:Connect(function(i)
+		if not uiLocked and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then dragging, startPos, startMouse = true, win.Position, i.Position end
+	end)
+	globalConns[#globalConns + 1] = UIS.InputChanged:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			local d = i.Position - startMouse; win.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end)
+	globalConns[#globalConns + 1] = UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			if dragging then saveCfg("pos", { win.Position.X.Scale, win.Position.X.Offset, win.Position.Y.Scale, win.Position.Y.Offset }) end; dragging = false
+		end
+	end)
+end
+
+local function isStealing()
+	local char = LP.Character; if not char then return false end
+	for _, obj in ipairs({ LP, char }) do
+		local a = obj:GetAttribute("Stealing") or obj:GetAttribute("IsStealing") or obj:GetAttribute("Carrying") or obj:GetAttribute("HoldingBrainrot")
+		if a == true or (type(a) == "string" and a ~= "") then return true end
+	end
+	for _, child in ipairs(char:GetChildren()) do
+		if child:IsA("Tool") then
+			local n = string.lower(child.Name)
+			if n:find("brainrot") or child:GetAttribute("Brainrot") ~= nil then return true end
+		end
+	end
+	return false
+end
+
+local hbConn = RunService.Heartbeat:Connect(function()
+	if autoCarry then
+		local holding = isStealing()
+		if holding ~= onCarry then onCarry = holding; payloadCache = nil end
+	else
+		onCarry = false
+	end
+end)
+globalConns[#globalConns + 1] = hbConn
+
+-- MOVIMIENTO CFRAME V1 / V2
+local lastV2Walk = 0
+local cfConn = RunService.RenderStepped:Connect(function(dt)
+	if cframeSel == "off" then return end
+	local char = LP.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum or hum.Health <= 0 then return end
+
+	local move = hum.MoveDirection
+	if move.Magnitude <= 0.05 then return end
+	local dir = move.Unit
+	local stepScale = math.clamp(dt * 60, 0.25, 1.5)
+
+	if cframeSel == "v1" then
+		local studs = math.clamp(V1_STUDS, STUDS_MIN, STUDS_MAX) * stepScale
+		hrp.CFrame = hrp.CFrame + dir * studs
+	elseif cframeSel == "v2" then
+		local now = tick()
+		if now - lastV2Walk >= V2_DELAY then
+			lastV2Walk = now
+			local studs = math.clamp(V2_STUDS, STUDS_MIN, STUDS_MAX)
+			hrp.CFrame = hrp.CFrame + dir * studs
+		end
+	end
+end)
+globalConns[#globalConns + 1] = cfConn
+
+local rgbConn = RunService.RenderStepped:Connect(function(dt)
+	for i = #rgbGrads, 1, -1 do
+		local item = rgbGrads[i]
+		if item and item.grad and item.grad.Parent then item.grad.Rotation = (item.grad.Rotation + dt * item.speed) % 360
+		else table.remove(rgbGrads, i) end
+	end
+end)
+globalConns[#globalConns + 1] = rgbConn
+
+function Packet.Destroy()
+	if lagging then stopLagging() end
+	for _, c in ipairs(globalConns) do pcall(function() c:Disconnect() end) end
+	table.clear(globalConns)
+	pcall(function() gui:Destroy() end)
+	if _G.__NyxoraDNS == Packet then _G.__NyxoraDNS = nil end
+end
+
+gui.Parent = guiParent()
+paintIdle(); syncCFrameVisuals(); paintCarry(); refreshPowerDelayBoxes(); applyBgTheme(activeBgId, false, false); updateUI()
+
+print("NYXORA DNS — All-in-One: BG2 a9jrhu Green RGB + BG3 DarkPurple/Blue RGB | kids[808->807->806]")
