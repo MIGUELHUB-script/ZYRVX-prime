@@ -1,0 +1,1330 @@
+-- NYXORA TCP (UI NYXORA v3.9 + Net[807] TCP buffer + CFrame V1/V2 tied to TCP)
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
+
+local LP = Players.LocalPlayer
+local CONFIG_FILE = "NYXORA_TCP_Config.json"
+local ENV = (getgenv and getgenv()) or _G
+if ENV.NYXORATCPStop then pcall(ENV.NYXORATCPStop) end
+
+local DISCORD_TEXT = "discord.gg/HWX2am5Jb"
+local NET_INDEX = 807
+local TCP_POWER_MIN = 100000
+local TCP_POWER_MAX = 50000000
+local SAFE_TCP_MAX = 4700000
+local TCP_DELAY_MIN = 0.01
+local TCP_DELAY_MAX = 10
+local PING_GUARD_MS = 900
+
+local SFX_EXEC_URL = "https://files.catbox.moe/p5n80w.mp3"
+local SFX_EXEC_FILE = "nyxora_tcp_exec.mp3"
+local SFX_UI_URL = "https://files.catbox.moe/6h99is.mp3"
+local SFX_UI_FILE = "nyxora_tcp_ui.mp3"
+
+local DEFAULT_PALETTE = {
+	accent = Color3.fromRGB(139, 92, 246),
+	accent2 = Color3.fromRGB(76, 29, 149),
+	highlight = Color3.fromRGB(196, 181, 253),
+	sky = Color3.fromRGB(255, 255, 255),
+	navy = Color3.fromRGB(9, 5, 18),
+	card = Color3.fromRGB(18, 11, 34),
+	ctrl = Color3.fromRGB(26, 15, 48),
+	dim = Color3.fromRGB(184, 172, 212),
+	btnA = Color3.fromRGB(49, 16, 118),
+	btnMid = Color3.fromRGB(109, 40, 217),
+	btnB = Color3.fromRGB(36, 12, 92),
+	beaconSeq = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(168, 85, 247)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(244, 114, 182)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(168, 85, 247)),
+	}),
+	strokeSeq = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(196, 181, 253)),
+		ColorSequenceKeypoint.new(0.30, Color3.fromRGB(18, 11, 34)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(139, 92, 246)),
+		ColorSequenceKeypoint.new(0.82, Color3.fromRGB(10, 6, 20)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(196, 181, 253)),
+	}),
+}
+
+local BG_OPTIONS = {
+	{
+		id = "bg1",
+		label = "BG 1",
+		url = "https://files.catbox.moe/45simx.webp",
+		file = "nyxora_bg_45simx.webp",
+		palette = {
+			accent = Color3.fromRGB(56, 189, 248),
+			accent2 = Color3.fromRGB(2, 132, 199),
+			highlight = Color3.fromRGB(0, 240, 255),
+			sky = Color3.fromRGB(224, 242, 254),
+			navy = Color3.fromRGB(7, 13, 24),
+			card = Color3.fromRGB(11, 22, 38),
+			ctrl = Color3.fromRGB(15, 31, 52),
+			dim = Color3.fromRGB(148, 202, 235),
+			btnA = Color3.fromRGB(8, 47, 73),
+			btnMid = Color3.fromRGB(2, 132, 199),
+			btnB = Color3.fromRGB(12, 74, 110),
+			beaconSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(0, 240, 255)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(56, 189, 248)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(0, 240, 255)),
+			}),
+			strokeSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(0, 240, 255)),
+				ColorSequenceKeypoint.new(0.28, Color3.fromRGB(10, 18, 30)),
+				ColorSequenceKeypoint.new(0.55, Color3.fromRGB(56, 189, 248)),
+				ColorSequenceKeypoint.new(0.80, Color3.fromRGB(8, 12, 22)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(0, 240, 255)),
+			}),
+		},
+	},
+	{
+		id = "bg2",
+		label = "BG 2",
+		url = "https://files.catbox.moe/6wto50.webp",
+		file = "nyxora_bg_6wto50.webp",
+		palette = {
+			accent = Color3.fromRGB(148, 163, 184),
+			accent2 = Color3.fromRGB(71, 85, 105),
+			highlight = Color3.fromRGB(241, 245, 249),
+			sky = Color3.fromRGB(255, 255, 255),
+			navy = Color3.fromRGB(9, 10, 13),
+			card = Color3.fromRGB(16, 18, 23),
+			ctrl = Color3.fromRGB(24, 27, 34),
+			dim = Color3.fromRGB(160, 168, 182),
+			btnA = Color3.fromRGB(30, 41, 59),
+			btnMid = Color3.fromRGB(100, 116, 139),
+			btnB = Color3.fromRGB(15, 23, 42),
+			beaconSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(241, 245, 249)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(100, 116, 139)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(241, 245, 249)),
+			}),
+			strokeSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(241, 245, 249)),
+				ColorSequenceKeypoint.new(0.28, Color3.fromRGB(12, 13, 16)),
+				ColorSequenceKeypoint.new(0.55, Color3.fromRGB(148, 163, 184)),
+				ColorSequenceKeypoint.new(0.80, Color3.fromRGB(10, 11, 14)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(241, 245, 249)),
+			}),
+		},
+	},
+	{
+		id = "bg3",
+		label = "BG 3",
+		url = "https://files.catbox.moe/a9jrhu.jpeg",
+		file = "nyxora_bg_a9jrhu.jpeg",
+		palette = {
+			accent = Color3.fromRGB(52, 211, 153),
+			accent2 = Color3.fromRGB(6, 95, 70),
+			highlight = Color3.fromRGB(110, 255, 198),
+			sky = Color3.fromRGB(220, 252, 231),
+			navy = Color3.fromRGB(7, 13, 12),
+			card = Color3.fromRGB(12, 24, 21),
+			ctrl = Color3.fromRGB(18, 34, 30),
+			dim = Color3.fromRGB(146, 184, 170),
+			btnA = Color3.fromRGB(6, 78, 59),
+			btnMid = Color3.fromRGB(16, 185, 129),
+			btnB = Color3.fromRGB(6, 95, 70),
+			beaconSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(110, 255, 198)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(16, 185, 129)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(110, 255, 198)),
+			}),
+			strokeSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(110, 255, 198)),
+				ColorSequenceKeypoint.new(0.28, Color3.fromRGB(10, 22, 19)),
+				ColorSequenceKeypoint.new(0.55, Color3.fromRGB(52, 211, 153)),
+				ColorSequenceKeypoint.new(0.80, Color3.fromRGB(6, 48, 38)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(110, 255, 198)),
+			}),
+		},
+	},
+	{
+		id = "bg4",
+		label = "BG 4",
+		url = "https://files.catbox.moe/wn3du6.jpeg",
+		file = "nyxora_bg_wn3du6.jpeg",
+		palette = {
+			accent = Color3.fromRGB(192, 38, 211),
+			accent2 = Color3.fromRGB(126, 34, 206),
+			highlight = Color3.fromRGB(244, 114, 182),
+			sky = Color3.fromRGB(253, 242, 248),
+			navy = Color3.fromRGB(14, 6, 26),
+			card = Color3.fromRGB(24, 10, 42),
+			ctrl = Color3.fromRGB(36, 14, 60),
+			dim = Color3.fromRGB(249, 168, 212),
+			btnA = Color3.fromRGB(112, 26, 117),
+			btnMid = Color3.fromRGB(192, 38, 211),
+			btnB = Color3.fromRGB(244, 114, 182),
+			beaconSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(217, 70, 239)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(244, 114, 182)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(168, 85, 247)),
+			}),
+			strokeSeq = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(217, 70, 239)),
+				ColorSequenceKeypoint.new(0.28, Color3.fromRGB(20, 8, 36)),
+				ColorSequenceKeypoint.new(0.55, Color3.fromRGB(244, 114, 182)),
+				ColorSequenceKeypoint.new(0.82, Color3.fromRGB(126, 34, 206)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(217, 70, 239)),
+			}),
+		},
+	},
+	{ id = "none", label = "NONE", url = "", file = "", palette = DEFAULT_PALETTE },
+}
+
+local W = 368
+local H_MIN = 184
+local H_MAX = 516
+local GUI_OFFSET_MIN, GUI_OFFSET_MAX, GUI_OFFSET_STEP = -45, 30, 5
+local TCP_POWER_STEP = 100000
+local STUDS_MIN, STUDS_MAX = 0.1, 50
+
+local cframeSel = "off"
+local cframeLast = "v1"
+local V1_STUDS = 6
+local V2_STUDS = 9
+local V2_DELAY = 0.1
+
+local currentBgId = "none"
+local guiOffset = 0
+local tcpPower = 4600000
+local tcpDelay = 0.1
+local safeCapEnabled = true
+local powerOpen = true
+local isMinimized = true
+local uiLocked = false
+local rebinding = false
+local toggleKey = Enum.KeyCode.V
+local tcpActive = false
+local tcpThread = nil
+local ALIVE = true
+local highPingTicks = 0
+local Event = nil
+local payloadCache, payloadKey = nil, nil
+
+local bgAssetCache = {}
+local rgbStrokes = {}
+local bgCards = {}
+local conns = {}
+local statusLbl
+
+local function track(c)
+	table.insert(conns, c)
+	return c
+end
+
+local function corner(o, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = o
+	return c
+end
+
+local function clampTcpPower(v)
+	local cap = safeCapEnabled and SAFE_TCP_MAX or TCP_POWER_MAX
+	return math.clamp(math.floor(tonumber(v) or tcpPower), TCP_POWER_MIN, cap)
+end
+
+local function buildTcpPayload(n)
+	local count = clampTcpPower(n)
+	local key = tostring(count)
+	if payloadCache and payloadKey == key then return payloadCache end
+	if type(buffer) == "table" and type(buffer.create) == "function" then
+		local ok, b = pcall(buffer.create, count)
+		if ok and b then
+			payloadCache, payloadKey = b, key
+			return b
+		end
+	end
+	payloadCache = string.rep("\0", math.min(count, 2000000))
+	payloadKey = key
+	return payloadCache
+end
+
+local function attachRgbStroke(o, th, tr, speed)
+	local s = Instance.new("UIStroke")
+	s.Color = Color3.new(1, 1, 1)
+	s.Thickness = th or 1.4
+	s.Transparency = tr or 0.15
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = o
+	local g = Instance.new("UIGradient")
+	g.Color = DEFAULT_PALETTE.strokeSeq
+	g.Parent = s
+	table.insert(rgbStrokes, { grad = g, speed = speed or 220 })
+	return s, g
+end
+
+local brushFont do
+	local ok, f = pcall(function()
+		return Font.new("rbxasset://fonts/families/Fondamento.json", Enum.FontWeight.Bold, Enum.FontStyle.Italic)
+	end)
+	brushFont = ok and f or nil
+end
+
+local function applyBrushFont(lbl)
+	if brushFont and pcall(function() lbl.FontFace = brushFont end) then return end
+	lbl.Font = Enum.Font.GothamBlack
+end
+
+pcall(function()
+	local pg = LP:FindFirstChild("PlayerGui")
+	if pg then
+		for _, n in ipairs({ "AKUMA", "NYXORA", "NYXORA_TCP", "NYXORA TCP" }) do
+			local old = pg:FindFirstChild(n)
+			if old then old:Destroy() end
+		end
+	end
+	if gethui then
+		for _, g in ipairs(gethui():GetChildren()) do
+			if g.Name == "AKUMA" or g.Name == "NYXORA" or g.Name == "NYXORA_TCP" or g.Name == "NYXORA TCP" then g:Destroy() end
+		end
+	end
+end)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "NYXORA TCP"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 2147483000
+pcall(function() if gethui then gui.Parent = gethui() end end)
+if not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
+
+local function fetchBytes(url)
+	local ok, res = pcall(function()
+		if game.HttpGet then return game:HttpGet(url) end
+	end)
+	if ok and type(res) == "string" and #res > 256 then return res end
+	local req = (syn and syn.request) or (http and http.request) or request
+	if type(req) == "function" then
+		local ok2, r = pcall(req, { Url = url, Method = "GET" })
+		if ok2 and type(r) == "table" and type(r.Body) == "string" and #r.Body > 256 then
+			return r.Body
+		end
+	end
+	return nil
+end
+
+local function makeSound(name, url, fileName, vol)
+	local snd = Instance.new("Sound")
+	snd.Name = name
+	snd.Volume = vol or 1
+	snd.Looped = false
+	snd.Parent = gui
+	if type(writefile) == "function" and type(getcustomasset) == "function" then
+		task.spawn(function()
+			local raw = fetchBytes(url)
+			if not raw then return end
+			pcall(writefile, fileName, raw)
+			for _ = 1, 8 do
+				local ok, asset = pcall(getcustomasset, fileName)
+				if ok and type(asset) == "string" and asset ~= "" then
+					snd.SoundId = asset
+					return
+				end
+				task.wait(0.15)
+			end
+		end)
+	end
+	return snd
+end
+
+local execSound = makeSound("NyxoraTcpExecSfx", SFX_EXEC_URL, SFX_EXEC_FILE, 1)
+local uiSound = makeSound("NyxoraTcpUiSfx", SFX_UI_URL, SFX_UI_FILE, 0.9)
+
+local function playSfx(snd)
+	if not snd or snd.SoundId == "" then return end
+	pcall(function()
+		local clone = snd:Clone()
+		clone.Parent = gui
+		clone.TimePosition = 0
+		clone:Play()
+		clone.Ended:Connect(function() pcall(function() clone:Destroy() end) end)
+		task.delay(6, function() if clone.Parent then pcall(function() clone:Destroy() end) end end)
+	end)
+end
+
+local function saveConfig(showToast)
+	local ok = false
+	pcall(function()
+		if type(writefile) == "function" then
+			writefile(CONFIG_FILE, HttpService:JSONEncode({
+				bg = currentBgId,
+				guiOffset = guiOffset,
+				tcpPower = tcpPower,
+				tcpDelay = tcpDelay,
+				safeCap = safeCapEnabled,
+				cframeSel = cframeSel,
+				cframeLast = cframeLast,
+				v1Studs = V1_STUDS,
+				v2Studs = V2_STUDS,
+				v2Delay = V2_DELAY,
+				locked = uiLocked,
+				key = toggleKey.Name,
+			}))
+			ok = true
+		end
+	end)
+	if showToast and statusLbl then
+		statusLbl.Text = ok and "● Config guardada" or "● writefile no disp."
+		statusLbl.TextColor3 = ok and Color3.fromRGB(52, 211, 153) or Color3.fromRGB(251, 191, 36)
+	end
+end
+
+local function loadConfig()
+	pcall(function()
+		if type(isfile) == "function" and type(readfile) == "function" and isfile(CONFIG_FILE) then
+			local data = HttpService:JSONDecode(readfile(CONFIG_FILE))
+			if type(data) == "table" then
+				if type(data.bg) == "string" then currentBgId = data.bg end
+				if tonumber(data.guiOffset) then guiOffset = math.clamp(tonumber(data.guiOffset), GUI_OFFSET_MIN, GUI_OFFSET_MAX) end
+				if type(data.safeCap) == "boolean" then safeCapEnabled = data.safeCap end
+				if tonumber(data.tcpPower) then tcpPower = clampTcpPower(tonumber(data.tcpPower)) end
+				if tonumber(data.tcpDelay) then tcpDelay = math.clamp(tonumber(data.tcpDelay), TCP_DELAY_MIN, TCP_DELAY_MAX) end
+				if data.cframeLast == "v2" then cframeLast = "v2" else cframeLast = "v1" end
+				if data.cframeSel == "v1" or data.cframeSel == "v2" then cframeSel = data.cframeSel else cframeSel = "off" end
+				if tonumber(data.v1Studs) then V1_STUDS = math.clamp(tonumber(data.v1Studs), STUDS_MIN, STUDS_MAX) end
+				if tonumber(data.v2Studs) then V2_STUDS = math.clamp(tonumber(data.v2Studs), STUDS_MIN, STUDS_MAX) end
+				if tonumber(data.v2Delay) then V2_DELAY = math.clamp(tonumber(data.v2Delay), 0.01, 2) end
+				uiLocked = data.locked == true
+				if type(data.key) == "string" and Enum.KeyCode[data.key] then toggleKey = Enum.KeyCode[data.key] end
+			end
+		end
+	end)
+end
+loadConfig()
+buildTcpPayload(tcpPower)
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.fromOffset(W, H_MIN)
+Main.Position = UDim2.new(0.5, -math.floor(W / 2), 0.22, 0)
+Main.BackgroundColor3 = DEFAULT_PALETTE.navy
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Active = true
+Main.Parent = gui
+corner(Main, 26)
+attachRgbStroke(Main, 2.0, 0.08, 210)
+
+local uiScale = Instance.new("UIScale")
+uiScale.Scale = 1
+uiScale.Parent = Main
+
+local bgClip = Instance.new("Frame")
+bgClip.Size = UDim2.fromScale(1, 1)
+bgClip.BackgroundTransparency = 1
+bgClip.ClipsDescendants = true
+bgClip.ZIndex = 0
+bgClip.Parent = Main
+corner(bgClip, 26)
+
+local bgImage = Instance.new("ImageLabel")
+bgImage.Size = UDim2.fromScale(1, 1)
+bgImage.BackgroundTransparency = 1
+bgImage.Image = ""
+bgImage.ImageTransparency = 0.20
+bgImage.ScaleType = Enum.ScaleType.Crop
+bgImage.Visible = false
+bgImage.ZIndex = 2
+bgImage.Parent = bgClip
+
+local bgTint = Instance.new("Frame")
+bgTint.Size = UDim2.fromScale(1, 1)
+bgTint.BackgroundColor3 = DEFAULT_PALETTE.navy
+bgTint.BackgroundTransparency = 0.34
+bgTint.BorderSizePixel = 0
+bgTint.ZIndex = 3
+bgTint.Parent = bgClip
+
+local beaconFrame = Instance.new("Frame")
+beaconFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+beaconFrame.Position = UDim2.fromScale(0.5, 0.5)
+beaconFrame.Size = UDim2.fromOffset(220, 26)
+beaconFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+beaconFrame.BackgroundTransparency = 0.65
+beaconFrame.BorderSizePixel = 0
+beaconFrame.ZIndex = 4
+beaconFrame.Parent = bgClip
+corner(beaconFrame, 13)
+
+local beaconGrad = Instance.new("UIGradient")
+beaconGrad.Color = DEFAULT_PALETTE.beaconSeq
+beaconGrad.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0.00, 1.0),
+	NumberSequenceKeypoint.new(0.25, 0.25),
+	NumberSequenceKeypoint.new(0.50, 0.0),
+	NumberSequenceKeypoint.new(0.75, 0.25),
+	NumberSequenceKeypoint.new(1.00, 1.0),
+})
+beaconGrad.Parent = beaconFrame
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 74)
+header.Position = UDim2.fromOffset(0, 8)
+header.BackgroundTransparency = 1
+header.ZIndex = 6
+header.Parent = Main
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Position = UDim2.fromOffset(14, 0)
+titleLbl.Size = UDim2.new(0.44, 0, 0, 40)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "NYXORA TCP"
+titleLbl.TextSize = 22
+titleLbl.TextColor3 = Color3.new(1, 1, 1)
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.ZIndex = 7
+titleLbl.Parent = header
+applyBrushFont(titleLbl)
+
+local dcLbl = Instance.new("TextLabel")
+dcLbl.Position = UDim2.fromOffset(14, 38)
+dcLbl.Size = UDim2.new(0.56, 0, 0, 18)
+dcLbl.BackgroundTransparency = 1
+dcLbl.Text = DISCORD_TEXT
+dcLbl.Font = Enum.Font.GothamBold
+dcLbl.TextSize = 11
+dcLbl.TextColor3 = DEFAULT_PALETTE.dim
+dcLbl.TextXAlignment = Enum.TextXAlignment.Left
+dcLbl.ZIndex = 7
+dcLbl.Parent = header
+
+local perfLbl = Instance.new("TextLabel")
+perfLbl.Position = UDim2.new(1, -132, 0, 2)
+perfLbl.Size = UDim2.fromOffset(118, 16)
+perfLbl.BackgroundTransparency = 1
+perfLbl.Text = "FPS 60  MS 93"
+perfLbl.Font = Enum.Font.GothamBold
+perfLbl.TextSize = 11
+perfLbl.TextColor3 = Color3.new(1, 1, 1)
+perfLbl.TextXAlignment = Enum.TextXAlignment.Right
+perfLbl.ZIndex = 7
+perfLbl.Parent = header
+
+local lockBtn = Instance.new("TextButton")
+lockBtn.Position = UDim2.new(1, -214, 0, 22)
+lockBtn.Size = UDim2.fromOffset(32, 32)
+lockBtn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+lockBtn.BackgroundTransparency = 0.2
+lockBtn.Text = ""
+lockBtn.AutoButtonColor = false
+lockBtn.ZIndex = 7
+lockBtn.Parent = header
+corner(lockBtn, 12)
+attachRgbStroke(lockBtn, 1.3, 0.2, 240)
+
+local lockShackle = Instance.new("Frame")
+lockShackle.AnchorPoint = Vector2.new(0.5, 0)
+lockShackle.Position = UDim2.new(0.5, 0, 0, 5)
+lockShackle.Size = UDim2.fromOffset(11, 9)
+lockShackle.BackgroundTransparency = 1
+lockShackle.ZIndex = 8
+lockShackle.Parent = lockBtn
+local lockShackleStroke = Instance.new("UIStroke")
+lockShackleStroke.Color = Color3.fromRGB(251, 191, 36)
+lockShackleStroke.Thickness = 2.2
+lockShackleStroke.Parent = lockShackle
+corner(lockShackle, 6)
+
+local lockBody = Instance.new("Frame")
+lockBody.AnchorPoint = Vector2.new(0.5, 0)
+lockBody.Position = UDim2.new(0.5, 0, 0, 14)
+lockBody.Size = UDim2.fromOffset(15, 11)
+lockBody.BackgroundColor3 = Color3.fromRGB(251, 191, 36)
+lockBody.BorderSizePixel = 0
+lockBody.ZIndex = 9
+lockBody.Parent = lockBtn
+corner(lockBody, 4)
+
+local saveBtn = Instance.new("TextButton")
+saveBtn.Position = UDim2.new(1, -178, 0, 22)
+saveBtn.Size = UDim2.fromOffset(32, 32)
+saveBtn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+saveBtn.BackgroundTransparency = 0.2
+saveBtn.Text = "💾"
+saveBtn.TextSize = 14
+saveBtn.TextColor3 = Color3.fromRGB(52, 211, 153)
+saveBtn.AutoButtonColor = false
+saveBtn.ZIndex = 7
+saveBtn.Parent = header
+corner(saveBtn, 12)
+attachRgbStroke(saveBtn, 1.3, 0.2, 240)
+
+local guiStepBox = Instance.new("Frame")
+guiStepBox.Position = UDim2.new(1, -142, 0, 22)
+guiStepBox.Size = UDim2.fromOffset(60, 32)
+guiStepBox.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+guiStepBox.BackgroundTransparency = 0.2
+guiStepBox.ZIndex = 7
+guiStepBox.Parent = header
+corner(guiStepBox, 12)
+attachRgbStroke(guiStepBox, 1.2, 0.25, 220)
+
+local gPlus = Instance.new("TextButton")
+gPlus.Size = UDim2.fromOffset(18, 32)
+gPlus.BackgroundTransparency = 1
+gPlus.Text = "+"
+gPlus.Font = Enum.Font.GothamBlack
+gPlus.TextSize = 13
+gPlus.TextColor3 = Color3.new(1, 1, 1)
+gPlus.ZIndex = 8
+gPlus.Parent = guiStepBox
+
+local gValLbl = Instance.new("TextLabel")
+gValLbl.Position = UDim2.fromOffset(18, 0)
+gValLbl.Size = UDim2.fromOffset(24, 32)
+gValLbl.BackgroundTransparency = 1
+gValLbl.Text = tostring(guiOffset)
+gValLbl.Font = Enum.Font.GothamBlack
+gValLbl.TextSize = 10
+gValLbl.TextColor3 = DEFAULT_PALETTE.highlight
+gValLbl.ZIndex = 8
+gValLbl.Parent = guiStepBox
+
+local gMinus = Instance.new("TextButton")
+gMinus.Position = UDim2.fromOffset(42, 0)
+gMinus.Size = UDim2.fromOffset(18, 32)
+gMinus.BackgroundTransparency = 1
+gMinus.Text = "-"
+gMinus.Font = Enum.Font.GothamBlack
+gMinus.TextSize = 13
+gMinus.TextColor3 = Color3.new(1, 1, 1)
+gMinus.ZIndex = 8
+gMinus.Parent = guiStepBox
+
+local toggleViewBtn = Instance.new("TextButton")
+toggleViewBtn.Position = UDim2.new(1, -78, 0, 22)
+toggleViewBtn.Size = UDim2.fromOffset(44, 32)
+toggleViewBtn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+toggleViewBtn.BackgroundTransparency = 0.2
+toggleViewBtn.Text = "Show"
+toggleViewBtn.Font = Enum.Font.GothamBold
+toggleViewBtn.TextSize = 12
+toggleViewBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleViewBtn.AutoButtonColor = false
+toggleViewBtn.ZIndex = 7
+toggleViewBtn.Parent = header
+corner(toggleViewBtn, 12)
+attachRgbStroke(toggleViewBtn, 1.3, 0.2, 240)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Position = UDim2.new(1, -30, 0, 22)
+closeBtn.Size = UDim2.fromOffset(20, 32)
+closeBtn.BackgroundColor3 = Color3.fromRGB(127, 29, 29)
+closeBtn.BackgroundTransparency = 0.2
+closeBtn.Text = "X"
+closeBtn.Font = Enum.Font.GothamBlack
+closeBtn.TextSize = 12
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.AutoButtonColor = false
+closeBtn.ZIndex = 7
+closeBtn.Parent = header
+corner(closeBtn, 10)
+attachRgbStroke(closeBtn, 1.2, 0.2, 240)
+
+statusLbl = Instance.new("TextLabel")
+statusLbl.Position = UDim2.new(1, -174, 0, 58)
+statusLbl.Size = UDim2.fromOffset(160, 16)
+statusLbl.BackgroundTransparency = 1
+statusLbl.Text = "● TCP · buscando"
+statusLbl.Font = Enum.Font.GothamBold
+statusLbl.TextSize = 11
+statusLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+statusLbl.TextXAlignment = Enum.TextXAlignment.Right
+statusLbl.ZIndex = 7
+statusLbl.Parent = header
+
+local body = Instance.new("Frame")
+body.Position = UDim2.fromOffset(14, 84)
+body.Size = UDim2.new(1, -28, 1, -162)
+body.BackgroundTransparency = 1
+body.Visible = false
+body.ZIndex = 6
+body.Parent = Main
+
+local function makeRow(y, h)
+	local f = Instance.new("Frame")
+	f.Position = UDim2.fromOffset(0, y)
+	f.Size = UDim2.new(1, 0, 0, h or 44)
+	f.BackgroundColor3 = DEFAULT_PALETTE.card
+	f.BackgroundTransparency = 0.32
+	f.ZIndex = 6
+	f.Parent = body
+	corner(f, 16)
+	attachRgbStroke(f, 1.1, 0.35, 190)
+	return f
+end
+
+local cfRow = makeRow(0, 42)
+local cfLbl = Instance.new("TextLabel")
+cfLbl.Position = UDim2.fromOffset(14, 0)
+cfLbl.Size = UDim2.new(0.36, 0, 1, 0)
+cfLbl.BackgroundTransparency = 1
+cfLbl.Text = "CFrame Walk"
+cfLbl.Font = Enum.Font.GothamBold
+cfLbl.TextSize = 13
+cfLbl.TextColor3 = Color3.new(1, 1, 1)
+cfLbl.TextXAlignment = Enum.TextXAlignment.Left
+cfLbl.ZIndex = 7
+cfLbl.Parent = cfRow
+
+local cfV1Btn = Instance.new("TextButton")
+cfV1Btn.Position = UDim2.new(1, -128, 0.5, -13)
+cfV1Btn.Size = UDim2.fromOffset(56, 26)
+cfV1Btn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+cfV1Btn.Text = "V1: OFF"
+cfV1Btn.Font = Enum.Font.GothamBlack
+cfV1Btn.TextSize = 11
+cfV1Btn.TextColor3 = Color3.new(1, 1, 1)
+cfV1Btn.ZIndex = 7
+cfV1Btn.Parent = cfRow
+corner(cfV1Btn, 12)
+attachRgbStroke(cfV1Btn, 1.0, 0.3, 210)
+
+local cfV2Btn = Instance.new("TextButton")
+cfV2Btn.Position = UDim2.new(1, -66, 0.5, -13)
+cfV2Btn.Size = UDim2.fromOffset(56, 26)
+cfV2Btn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+cfV2Btn.Text = "V2: OFF"
+cfV2Btn.Font = Enum.Font.GothamBlack
+cfV2Btn.TextSize = 11
+cfV2Btn.TextColor3 = Color3.new(1, 1, 1)
+cfV2Btn.ZIndex = 7
+cfV2Btn.Parent = cfRow
+corner(cfV2Btn, 12)
+attachRgbStroke(cfV2Btn, 1.0, 0.3, 230)
+
+local studsBox = Instance.new("TextBox")
+studsBox.Position = UDim2.fromOffset(0, 48)
+studsBox.Size = UDim2.new(0.5, -5, 0, 36)
+studsBox.BackgroundColor3 = DEFAULT_PALETTE.card
+studsBox.BackgroundTransparency = 0.32
+studsBox.Text = tostring(cframeLast == "v2" and V2_STUDS or V1_STUDS)
+studsBox.Font = Enum.Font.GothamBold
+studsBox.TextSize = 13
+studsBox.TextColor3 = Color3.new(1, 1, 1)
+studsBox.ClearTextOnFocus = false
+studsBox.ZIndex = 7
+studsBox.Parent = body
+corner(studsBox, 14)
+attachRgbStroke(studsBox, 1.1, 0.35, 200)
+
+local delayBox = Instance.new("TextBox")
+delayBox.Position = UDim2.new(0.5, 5, 0, 48)
+delayBox.Size = UDim2.new(0.5, -5, 0, 36)
+delayBox.BackgroundColor3 = DEFAULT_PALETTE.card
+delayBox.BackgroundTransparency = 0.32
+delayBox.Text = tostring(tcpDelay)
+delayBox.Font = Enum.Font.GothamBold
+delayBox.TextSize = 13
+delayBox.TextColor3 = Color3.new(1, 1, 1)
+delayBox.ClearTextOnFocus = false
+delayBox.ZIndex = 7
+delayBox.Parent = body
+corner(delayBox, 14)
+attachRgbStroke(delayBox, 1.1, 0.35, 200)
+
+local powerRow = makeRow(90, 42)
+local pLbl = Instance.new("TextLabel")
+pLbl.Position = UDim2.fromOffset(14, 0)
+pLbl.Size = UDim2.fromOffset(58, 42)
+pLbl.BackgroundTransparency = 1
+pLbl.Text = "TCP"
+pLbl.Font = Enum.Font.GothamBold
+pLbl.TextSize = 13
+pLbl.TextColor3 = Color3.new(1, 1, 1)
+pLbl.TextXAlignment = Enum.TextXAlignment.Left
+pLbl.ZIndex = 7
+pLbl.Parent = powerRow
+
+local capBtn = Instance.new("TextButton")
+capBtn.Position = UDim2.new(1, -220, 0.5, -13)
+capBtn.Size = UDim2.fromOffset(32, 26)
+capBtn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+capBtn.Text = "SAFE"
+capBtn.Font = Enum.Font.GothamBlack
+capBtn.TextSize = 9
+capBtn.TextColor3 = Color3.fromRGB(52, 211, 153)
+capBtn.ZIndex = 7
+capBtn.Parent = powerRow
+corner(capBtn, 9)
+
+local pToggleBtn = Instance.new("TextButton")
+pToggleBtn.Position = UDim2.new(1, -184, 0.5, -13)
+pToggleBtn.Size = UDim2.fromOffset(26, 26)
+pToggleBtn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+pToggleBtn.Text = "▾"
+pToggleBtn.Font = Enum.Font.GothamBlack
+pToggleBtn.TextSize = 13
+pToggleBtn.TextColor3 = Color3.new(1, 1, 1)
+pToggleBtn.ZIndex = 7
+pToggleBtn.Parent = powerRow
+corner(pToggleBtn, 11)
+
+local pMinus = Instance.new("TextButton")
+pMinus.Position = UDim2.new(1, -152, 0.5, -13)
+pMinus.Size = UDim2.fromOffset(28, 26)
+pMinus.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+pMinus.Text = "−"
+pMinus.Font = Enum.Font.GothamBlack
+pMinus.TextSize = 15
+pMinus.TextColor3 = Color3.new(1, 1, 1)
+pMinus.ZIndex = 7
+pMinus.Parent = powerRow
+corner(pMinus, 11)
+
+local powerBox = Instance.new("TextBox")
+powerBox.Position = UDim2.new(1, -118, 0.5, -13)
+powerBox.Size = UDim2.fromOffset(74, 26)
+powerBox.BackgroundColor3 = DEFAULT_PALETTE.navy
+powerBox.Text = string.format("%gM", tcpPower / 1000000)
+powerBox.Font = Enum.Font.GothamBold
+powerBox.TextSize = 12
+powerBox.TextColor3 = Color3.new(1, 1, 1)
+powerBox.ClearTextOnFocus = false
+powerBox.ZIndex = 7
+powerBox.Parent = powerRow
+corner(powerBox, 11)
+attachRgbStroke(powerBox, 1.0, 0.35, 220)
+
+local pPlus = Instance.new("TextButton")
+pPlus.Position = UDim2.new(1, -38, 0.5, -13)
+pPlus.Size = UDim2.fromOffset(28, 26)
+pPlus.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+pPlus.Text = "+"
+pPlus.Font = Enum.Font.GothamBlack
+pPlus.TextSize = 15
+pPlus.TextColor3 = Color3.new(1, 1, 1)
+pPlus.ZIndex = 7
+pPlus.Parent = powerRow
+corner(pPlus, 11)
+
+local kbRow = makeRow(138, 40)
+local kbLbl = Instance.new("TextLabel")
+kbLbl.Position = UDim2.fromOffset(14, 0)
+kbLbl.Size = UDim2.new(0.5, 0, 1, 0)
+kbLbl.BackgroundTransparency = 1
+kbLbl.Text = "Keybind"
+kbLbl.Font = Enum.Font.GothamBold
+kbLbl.TextSize = 13
+kbLbl.TextColor3 = Color3.new(1, 1, 1)
+kbLbl.TextXAlignment = Enum.TextXAlignment.Left
+kbLbl.ZIndex = 7
+kbLbl.Parent = kbRow
+
+local kbBtn = Instance.new("TextButton")
+kbBtn.Position = UDim2.new(1, -110, 0.5, -13)
+kbBtn.Size = UDim2.fromOffset(98, 26)
+kbBtn.BackgroundColor3 = DEFAULT_PALETTE.ctrl
+kbBtn.Text = "[" .. toggleKey.Name .. "]"
+kbBtn.Font = Enum.Font.GothamBold
+kbBtn.TextSize = 12
+kbBtn.TextColor3 = Color3.new(1, 1, 1)
+kbBtn.ZIndex = 7
+kbBtn.Parent = kbRow
+corner(kbBtn, 12)
+attachRgbStroke(kbBtn, 1.0, 0.35, 220)
+
+local bgSection = makeRow(184, 68)
+local bgTitle = Instance.new("TextLabel")
+bgTitle.Position = UDim2.fromOffset(14, 0)
+bgTitle.Size = UDim2.new(0.28, 0, 1, 0)
+bgTitle.BackgroundTransparency = 1
+bgTitle.Text = "BG / RGB"
+bgTitle.Font = Enum.Font.GothamBold
+bgTitle.TextSize = 11
+bgTitle.TextColor3 = DEFAULT_PALETTE.dim
+bgTitle.TextXAlignment = Enum.TextXAlignment.Left
+bgTitle.ZIndex = 7
+bgTitle.Parent = bgSection
+
+local bgRow = Instance.new("Frame")
+bgRow.Position = UDim2.new(0.28, 0, 0.5, -24)
+bgRow.Size = UDim2.new(0.72, -8, 0, 48)
+bgRow.BackgroundTransparency = 1
+bgRow.ZIndex = 7
+bgRow.Parent = bgSection
+
+local function isValidImagePayload(s)
+	if type(s) ~= "string" or #s < 64 then return false end
+	if s:find("<html", 1, true) or s:find("<!DOCTYPE", 1, true) then return false end
+	local b1, b2, b3, b4 = s:byte(1, 4)
+	if b1 == 0xFF and b2 == 0xD8 then return true end
+	if b1 == 0x89 and b2 == 0x50 and b3 == 0x4E and b4 == 0x47 then return true end
+	if b1 == 0x52 and b2 == 0x49 and b3 == 0x46 and b4 == 0x46 then return true end
+	return false
+end
+
+local function loadBgAsset(opt, cb)
+	if opt.id == "none" or opt.url == "" then cb(""); return end
+	if bgAssetCache[opt.id] and bgAssetCache[opt.id] ~= "" then cb(bgAssetCache[opt.id]); return end
+	if type(getcustomasset) == "function" and type(writefile) == "function" then
+		task.spawn(function()
+			local asset = ""
+			local raw = fetchBytes(opt.url)
+			if raw and isValidImagePayload(raw) then
+				pcall(writefile, opt.file, raw)
+				for _ = 1, 5 do
+					local ok, res = pcall(getcustomasset, opt.file)
+					if ok and type(res) == "string" and res ~= "" then
+						asset = res
+						break
+					end
+					task.wait(0.12)
+				end
+			end
+			bgAssetCache[opt.id] = asset
+			if gui.Parent then cb(asset) end
+		end)
+	else
+		cb("")
+	end
+end
+
+local actionGrad
+local function applyPalette(opt)
+	local pal = (opt and opt.palette) or DEFAULT_PALETTE
+	Main.BackgroundColor3 = pal.navy
+	bgTint.BackgroundColor3 = pal.navy
+	lockBtn.BackgroundColor3 = pal.ctrl
+	saveBtn.BackgroundColor3 = pal.ctrl
+	guiStepBox.BackgroundColor3 = pal.ctrl
+	gValLbl.TextColor3 = pal.highlight
+	toggleViewBtn.BackgroundColor3 = pal.ctrl
+	cfRow.BackgroundColor3 = pal.card
+	studsBox.BackgroundColor3 = pal.card
+	delayBox.BackgroundColor3 = pal.card
+	powerRow.BackgroundColor3 = pal.card
+	powerBox.BackgroundColor3 = pal.navy
+	capBtn.BackgroundColor3 = pal.ctrl
+	pToggleBtn.BackgroundColor3 = pal.ctrl
+	pMinus.BackgroundColor3 = pal.ctrl
+	pPlus.BackgroundColor3 = pal.ctrl
+	kbRow.BackgroundColor3 = pal.card
+	kbBtn.BackgroundColor3 = pal.ctrl
+	bgSection.BackgroundColor3 = pal.card
+	bgTitle.TextColor3 = pal.dim
+	dcLbl.TextColor3 = pal.dim
+
+	if pal.beaconSeq then beaconGrad.Color = pal.beaconSeq end
+	if actionGrad then
+		actionGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, pal.btnA),
+			ColorSequenceKeypoint.new(0.5, pal.btnMid),
+			ColorSequenceKeypoint.new(1, pal.btnB),
+		})
+	end
+	for _, item in ipairs(rgbStrokes) do
+		if item.grad and item.grad.Parent then
+			item.grad.Color = pal.strokeSeq or DEFAULT_PALETTE.strokeSeq
+		end
+	end
+end
+
+local function applyBg(id, skipSave)
+	currentBgId = id or "none"
+	local chosen = BG_OPTIONS[#BG_OPTIONS]
+	for _, opt in ipairs(BG_OPTIONS) do
+		if opt.id == currentBgId then chosen = opt; break end
+	end
+	applyPalette(chosen)
+	if chosen.id == "none" then
+		bgImage.Visible = false
+		bgImage.Image = ""
+		bgTint.BackgroundTransparency = 0.34
+	else
+		bgTint.BackgroundTransparency = 0.56
+		loadBgAsset(chosen, function(asset)
+			if currentBgId == chosen.id and asset ~= "" then
+				bgImage.Image = asset
+				bgImage.Visible = true
+			end
+		end)
+	end
+	for _, entry in ipairs(bgCards) do
+		local active = entry.id == currentBgId
+		entry.stroke.Thickness = active and 2.1 or 1.1
+		entry.stroke.Transparency = active and 0 or 0.45
+		entry.lbl.TextColor3 = active and (chosen.palette and chosen.palette.highlight or Color3.new(1, 1, 1)) or Color3.fromRGB(220, 224, 236)
+	end
+	if not skipSave then saveConfig(false) end
+end
+
+do
+	local gap = 4
+	local count = #BG_OPTIONS
+	for i, opt in ipairs(BG_OPTIONS) do
+		local card = Instance.new("TextButton")
+		card.Size = UDim2.new(1 / count, -gap, 1, 0)
+		card.Position = UDim2.new((i - 1) / count, gap / 2, 0, 0)
+		card.BackgroundColor3 = (opt.palette and opt.palette.ctrl) or DEFAULT_PALETTE.ctrl
+		card.Text = ""
+		card.AutoButtonColor = false
+		card.ClipsDescendants = true
+		card.ZIndex = 8
+		card.Parent = bgRow
+		corner(card, 11)
+		local st, stGrad = attachRgbStroke(card, 1.2, 0.35, 220)
+		if opt.palette and opt.palette.strokeSeq then stGrad.Color = opt.palette.strokeSeq end
+
+		if opt.id ~= "none" then
+			local thumb = Instance.new("ImageLabel")
+			thumb.Size = UDim2.fromScale(1, 1)
+			thumb.BackgroundTransparency = 1
+			thumb.ScaleType = Enum.ScaleType.Crop
+			thumb.ImageTransparency = 0.25
+			thumb.ZIndex = 9
+			thumb.Parent = card
+			loadBgAsset(opt, function(asset)
+				if asset ~= "" and thumb.Parent then thumb.Image = asset end
+			end)
+		end
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundColor3 = (opt.palette and opt.palette.navy) or DEFAULT_PALETTE.navy
+		lbl.BackgroundTransparency = opt.id == "none" and 0.2 or 0.45
+		lbl.Text = opt.label
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 9
+		lbl.TextColor3 = Color3.new(1, 1, 1)
+		lbl.ZIndex = 10
+		lbl.Parent = card
+
+		table.insert(bgCards, { id = opt.id, stroke = st, lbl = lbl })
+		track(card.MouseButton1Click:Connect(function()
+			playSfx(uiSound)
+			applyBg(opt.id)
+		end))
+	end
+end
+
+local actionBg = Instance.new("Frame")
+actionBg.Position = UDim2.new(0, 12, 1, -66)
+actionBg.Size = UDim2.new(1, -24, 0, 54)
+actionBg.BackgroundColor3 = Color3.new(1, 1, 1)
+actionBg.BorderSizePixel = 0
+actionBg.ZIndex = 9
+actionBg.Parent = Main
+corner(actionBg, 22)
+attachRgbStroke(actionBg, 1.6, 0.12, 240)
+
+actionGrad = Instance.new("UIGradient")
+actionGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, DEFAULT_PALETTE.btnA),
+	ColorSequenceKeypoint.new(0.5, DEFAULT_PALETTE.btnMid),
+	ColorSequenceKeypoint.new(1, DEFAULT_PALETTE.btnB),
+})
+actionGrad.Parent = actionBg
+
+local actionLabel = Instance.new("TextLabel")
+actionLabel.Size = UDim2.fromScale(1, 1)
+actionLabel.BackgroundTransparency = 1
+actionLabel.Text = "Enable"
+actionLabel.Font = Enum.Font.GothamBlack
+actionLabel.TextSize = 19
+actionLabel.TextColor3 = Color3.new(1, 1, 1)
+actionLabel.ZIndex = 12
+actionLabel.Parent = actionBg
+
+local actionBtn = Instance.new("TextButton")
+actionBtn.Size = UDim2.fromScale(1, 1)
+actionBtn.BackgroundTransparency = 1
+actionBtn.Text = ""
+actionBtn.AutoButtonColor = false
+actionBtn.ZIndex = 13
+actionBtn.Parent = actionBg
+
+local function syncVisuals()
+	Main.Size = UDim2.fromOffset(W, isMinimized and H_MIN or H_MAX)
+	body.Visible = not isMinimized
+	pMinus.Visible = powerOpen
+	powerBox.Visible = powerOpen
+	pPlus.Visible = powerOpen
+	pToggleBtn.Text = powerOpen and "▾" or "▸"
+	capBtn.Text = safeCapEnabled and "SAFE" or "RAW"
+	capBtn.TextColor3 = safeCapEnabled and Color3.fromRGB(52, 211, 153) or Color3.fromRGB(251, 191, 36)
+
+	toggleViewBtn.Text = isMinimized and "Show" or "Hide"
+	actionLabel.Text = tcpActive and "Disable" or "Enable"
+	gValLbl.Text = tostring(guiOffset)
+	uiScale.Scale = math.clamp(1 + (guiOffset / 100), 0.65, 1.30)
+	powerBox.Text = string.format("%gM", tcpPower / 1000000)
+	studsBox.Text = tostring(cframeLast == "v2" and V2_STUDS or V1_STUDS)
+	delayBox.Text = tostring(tcpDelay)
+
+	local lockCol = uiLocked and Color3.fromRGB(52, 211, 153) or Color3.fromRGB(251, 191, 36)
+	lockBody.BackgroundColor3 = lockCol
+	lockShackleStroke.Color = lockCol
+	lockShackle.Position = uiLocked and UDim2.new(0.5, 0, 0, 5) or UDim2.new(0.5, 3, 0, 4)
+
+	beaconFrame.BackgroundTransparency = tcpActive and 0.35 or 0.72
+
+	local cfLive = tcpActive
+	cfV1Btn.BackgroundColor3 = (cframeSel == "v1" and cfLive) and Color3.new(1, 1, 1) or DEFAULT_PALETTE.ctrl
+	cfV1Btn.TextColor3 = (cframeSel == "v1" and cfLive) and DEFAULT_PALETTE.navy or Color3.new(1, 1, 1)
+	cfV1Btn.Text = (cframeSel == "v1") and (cfLive and "V1: ON" or "V1: ARM") or "V1: OFF"
+
+	cfV2Btn.BackgroundColor3 = (cframeSel == "v2" and cfLive) and Color3.new(1, 1, 1) or DEFAULT_PALETTE.ctrl
+	cfV2Btn.TextColor3 = (cframeSel == "v2" and cfLive) and DEFAULT_PALETTE.navy or Color3.new(1, 1, 1)
+	cfV2Btn.Text = (cframeSel == "v2") and (cfLive and "V2: ON" or "V2: ARM") or "V2: OFF"
+end
+
+-- TCP remote resolver: ReplicatedStorage.Packages.Net -> kids[807]
+local function resolveRemote()
+	if Event and Event.Parent then return Event end
+	local pkgs = RS:WaitForChild("Packages", 5)
+	if not pkgs then
+		Event = nil
+		statusLbl.Text = "● TCP · sin Packages"
+		statusLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+		return nil
+	end
+	local net = pkgs:WaitForChild("Net", 5)
+	if not net then
+		Event = nil
+		statusLbl.Text = "● TCP · sin Net"
+		statusLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+		return nil
+	end
+	local kids = net:GetChildren()
+	Event = kids[NET_INDEX]
+	if Event and typeof(Event) == "Instance" and (
+		Event:IsA("RemoteEvent")
+		or Event:IsA("UnreliableRemoteEvent")
+		or Event:IsA("RemoteFunction")
+	) then
+		statusLbl.Text = "● TCP · [" .. NET_INDEX .. "]"
+		statusLbl.TextColor3 = Color3.fromRGB(52, 211, 153)
+		return Event
+	end
+	Event = nil
+	statusLbl.Text = "● TCP · sin [" .. NET_INDEX .. "]"
+	statusLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+	return nil
+end
+
+task.spawn(resolveRemote)
+
+local function stopTcp(reason)
+	tcpActive = false
+	highPingTicks = 0
+	if tcpThread then pcall(task.cancel, tcpThread); tcpThread = nil end
+	if reason then
+		statusLbl.Text = "● Guard · " .. reason
+		statusLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+	end
+	syncVisuals()
+end
+
+local function startTcp()
+	if tcpActive or not ALIVE then return end
+	tcpPower = clampTcpPower(tcpPower)
+	buildTcpPayload(tcpPower)
+	tcpActive = true
+	highPingTicks = 0
+	playSfx(execSound)
+	syncVisuals()
+
+	tcpThread = task.spawn(function()
+		while tcpActive and ALIVE do
+			local remote = resolveRemote()
+			if remote then
+				local p = buildTcpPayload(tcpPower)
+				local ok = pcall(function()
+					if remote:IsA("RemoteFunction") then
+						remote:InvokeServer(p)
+					else
+						remote:FireServer(p)
+					end
+				end)
+				if not ok then
+					Event = nil
+					statusLbl.Text = "● TCP · [" .. NET_INDEX .. "] err"
+					statusLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+				end
+				task.wait(tcpDelay)
+			else
+				task.wait(0.25)
+			end
+		end
+	end)
+end
+
+local function setCFrame(mode)
+	if mode == "v1" or mode == "v2" then
+		cframeSel = mode
+		cframeLast = mode
+	else
+		cframeSel = "off"
+	end
+	playSfx(uiSound)
+	syncVisuals()
+end
+
+track(cfV1Btn.MouseButton1Click:Connect(function() setCFrame(cframeSel == "v1" and "off" or "v1") end))
+track(cfV2Btn.MouseButton1Click:Connect(function() setCFrame(cframeSel == "v2" and "off" or "v2") end))
+track(capBtn.MouseButton1Click:Connect(function()
+	safeCapEnabled = not safeCapEnabled
+	tcpPower = clampTcpPower(tcpPower)
+	buildTcpPayload(tcpPower)
+	playSfx(uiSound)
+	syncVisuals()
+end))
+track(pToggleBtn.MouseButton1Click:Connect(function() powerOpen = not powerOpen; playSfx(uiSound); syncVisuals() end))
+track(toggleViewBtn.MouseButton1Click:Connect(function() isMinimized = not isMinimized; playSfx(uiSound); syncVisuals() end))
+track(lockBtn.MouseButton1Click:Connect(function() uiLocked = not uiLocked; playSfx(uiSound); syncVisuals() end))
+track(saveBtn.MouseButton1Click:Connect(function() playSfx(uiSound); saveConfig(true) end))
+track(closeBtn.MouseButton1Click:Connect(function() playSfx(uiSound); if ENV.NYXORATCPStop then pcall(ENV.NYXORATCPStop) end end))
+track(gPlus.MouseButton1Click:Connect(function() guiOffset = math.clamp(guiOffset + GUI_OFFSET_STEP, GUI_OFFSET_MIN, GUI_OFFSET_MAX); playSfx(uiSound); syncVisuals() end))
+track(gMinus.MouseButton1Click:Connect(function() guiOffset = math.clamp(guiOffset - GUI_OFFSET_STEP, GUI_OFFSET_MIN, GUI_OFFSET_MAX); playSfx(uiSound); syncVisuals() end))
+track(actionBtn.MouseButton1Click:Connect(function() if tcpActive then stopTcp() else startTcp() end end))
+
+track(studsBox.FocusLost:Connect(function()
+	local n = tonumber(studsBox.Text)
+	if n and n > 0 then
+		local clamped = math.clamp(n, STUDS_MIN, STUDS_MAX)
+		if cframeLast == "v2" then V2_STUDS = clamped else V1_STUDS = clamped end
+	end
+	playSfx(uiSound)
+	syncVisuals()
+end))
+track(delayBox.FocusLost:Connect(function()
+	local n = tonumber(delayBox.Text)
+	if n and n > 0 then tcpDelay = math.clamp(n, TCP_DELAY_MIN, TCP_DELAY_MAX) end
+	playSfx(uiSound)
+	syncVisuals()
+end))
+
+local function setTcpPower(v)
+	tcpPower = clampTcpPower(v)
+	buildTcpPayload(tcpPower)
+	syncVisuals()
+end
+track(pMinus.MouseButton1Click:Connect(function() setTcpPower(tcpPower - TCP_POWER_STEP); playSfx(uiSound) end))
+track(pPlus.MouseButton1Click:Connect(function() setTcpPower(tcpPower + TCP_POWER_STEP); playSfx(uiSound) end))
+track(powerBox.FocusLost:Connect(function()
+	local cleaned = (powerBox.Text or ""):gsub("[Mm]", "")
+	local n = tonumber(cleaned)
+	if n then
+		if n < 1000 then n = n * 1000000 end
+		setTcpPower(n)
+	else
+		syncVisuals()
+	end
+	playSfx(uiSound)
+end))
+
+track(kbBtn.MouseButton1Click:Connect(function()
+	rebinding = not rebinding
+	kbBtn.Text = rebinding and "[...]" or ("[" .. toggleKey.Name .. "]")
+end))
+
+track(UIS.InputBegan:Connect(function(input, gp)
+	if not ALIVE then return end
+	if rebinding then
+		if input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode ~= Enum.KeyCode.Escape then toggleKey = input.KeyCode end
+		rebinding = false
+		kbBtn.Text = "[" .. toggleKey.Name .. "]"
+		return
+	end
+	if not gp and not UIS:GetFocusedTextBox() and input.KeyCode == toggleKey then
+		if tcpActive then stopTcp() else startTcp() end
+	end
+end))
+
+do
+	local dragging, dragStart, startPos
+	track(header.InputBegan:Connect(function(i)
+		if not uiLocked and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+			dragging, dragStart, startPos = true, i.Position, Main.Position
+		end
+	end))
+	track(UIS.InputChanged:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			local d = i.Position - dragStart
+			Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end))
+	track(UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+	end))
+end
+
+local lastV2Walk, fpsAccum, fpsFrames, pingAccum = 0, 0, 0, 0
+track(RunService.RenderStepped:Connect(function(dt)
+	for _, item in ipairs(rgbStrokes) do
+		if item.grad and item.grad.Parent then
+			item.grad.Rotation = (item.grad.Rotation + dt * item.speed) % 360
+		end
+	end
+	if beaconFrame.Parent then
+		local speed = tcpActive and 240 or 95
+		beaconFrame.Rotation = (beaconFrame.Rotation + dt * speed) % 360
+	end
+	if not ALIVE then return end
+
+	fpsAccum += dt
+	fpsFrames += 1
+	if fpsAccum >= 0.5 then
+		local fps = math.floor(fpsFrames / fpsAccum + 0.5)
+		local ping = 0
+		pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue() + 0.5) end)
+		perfLbl.Text = string.format("FPS %d  MS %d", fps, ping)
+		fpsAccum, fpsFrames = 0, 0
+	end
+
+	if tcpActive then
+		pingAccum += dt
+		if pingAccum >= 0.5 then
+			pingAccum = 0
+			local ping = 0
+			pcall(function() ping = Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+			if ping >= PING_GUARD_MS then
+				highPingTicks += 1
+				if highPingTicks >= 2 then
+					stopTcp("ping " .. math.floor(ping) .. "ms")
+					return
+				end
+			else
+				highPingTicks = 0
+			end
+		end
+	end
+
+	-- CFrame V1 / V2 solo funciona mientras TCP esté activo
+	if not tcpActive then return end
+	local char = LP.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum or hum.Health <= 0 or hum.MoveDirection.Magnitude <= 0.05 then return end
+
+	if cframeSel == "v1" then
+		hrp.CFrame = hrp.CFrame + hum.MoveDirection.Unit * V1_STUDS
+	elseif cframeSel == "v2" then
+		local now = tick()
+		if now - lastV2Walk >= V2_DELAY then
+			lastV2Walk = now
+			hrp.CFrame = hrp.CFrame + hum.MoveDirection.Unit * V2_STUDS
+		end
+	end
+end))
+
+ENV.NYXORATCPStop = function()
+	ALIVE = false
+	stopTcp()
+	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+	table.clear(conns)
+	pcall(function() gui:Destroy() end)
+end
+
+applyBg(currentBgId, true)
+syncVisuals()
